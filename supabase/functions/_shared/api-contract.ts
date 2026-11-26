@@ -6,6 +6,28 @@ import type {
 
 export type ValidationStatus = "valid" | "invalid" | "limited";
 
+export type Operation = "validate" | "models" | "chat" | "benchmark";
+
+// A chat sends one provider call per user message, up to this many messages.
+export const MAX_CHAT_MESSAGES = 20;
+
+// A benchmark runs one prompt against up to this many provider pairs.
+export const MAX_BENCHMARK_PAIRS = 4;
+
+export function normalizeOperation(value: unknown): Operation {
+  if (value === undefined) return "validate";
+  if (typeof value === "string") {
+    const operation = value as Operation;
+    if (
+      operation === "validate" || operation === "models" ||
+      operation === "chat" || operation === "benchmark"
+    ) {
+      return operation;
+    }
+  }
+  throw new Error(`Unknown operation: ${typeof value === "string" ? value : "unknown"}`);
+}
+
 export type ApiErrorCode =
   | "AUTHENTICATION_REQUIRED"
   | "INVALID_REQUEST"
@@ -25,7 +47,12 @@ export type ApiErrorCode =
   | "INVALID_TOKEN"
   | "ACCESS_FORBIDDEN"
   | "PROVIDER_REJECTED"
-  | "INTERNAL_ERROR";
+  | "INTERNAL_ERROR"
+  | "CHAT_UNSUPPORTED"
+  | "MODEL_LIST_UNAVAILABLE"
+  | "INVALID_MODEL"
+  | "PROMPT_TOO_LARGE"
+  | "TOO_MANY_PAIRS";
 
 export type StructuredApiError = {
   code: ApiErrorCode;
@@ -39,6 +66,7 @@ export type RateLimitInfo = {
 };
 
 export type TestApiKeyRequest = {
+  operation?: Operation;
   provider: ProviderId;
   apiKey: string;
   checks?: ValidationCheck[];
@@ -79,6 +107,75 @@ export type ValidationResult = {
   scopes?: string[];
   rateLimit?: RateLimitInfo;
   error?: StructuredApiError;
+};
+
+export type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export type TokenUsage = {
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+};
+
+export type ModelListRequest = {
+  operation: "models";
+  provider: ProviderId;
+  apiKey: string;
+};
+
+export type ModelListResponse = {
+  operation: "models";
+  provider: ProviderId;
+  models: string[];
+  rateLimit?: RateLimitInfo;
+};
+
+export type ChatRequest = {
+  operation: "chat";
+  provider: ProviderId;
+  apiKey: string;
+  model: string;
+  messages: ChatMessage[];
+};
+
+export type ChatResponse = {
+  operation: "chat";
+  provider: ProviderId;
+  model: string;
+  text: string;
+  latencyMs: number;
+  usage: TokenUsage;
+};
+
+export type BenchmarkPair = {
+  provider: ProviderId;
+  model: string;
+  key: string;
+  keyPreview: string;
+};
+
+export type BenchmarkRequest = {
+  operation: "benchmark";
+  pairs: BenchmarkPair[];
+  prompt: string;
+};
+
+export type BenchmarkPairResult = {
+  provider: ProviderId;
+  model: string;
+  keyPreview: string;
+  status: ValidationStatus;
+  usage: TokenUsage;
+  latencyMs: number;
+};
+
+export type BenchmarkResponse = {
+  operation: "benchmark";
+  results: BenchmarkPairResult[];
+  successRate: number;
 };
 
 export function calculateHealthScore(

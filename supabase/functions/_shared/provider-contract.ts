@@ -25,6 +25,20 @@ export const PROVIDER_IDS = [
 ] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
+// Providers that can run a model list or a chat completion. Every other
+// provider keeps chat disabled, so the playground can show a clear unsupported
+// state instead of an empty picker.
+export const CHAT_PROVIDERS = [
+  "openai",
+  "anthropic",
+  "groq",
+  "gemini",
+] as const satisfies readonly ProviderId[];
+
+export function isChatProvider(provider: ProviderId): boolean {
+  return (CHAT_PROVIDERS as readonly ProviderId[]).includes(provider);
+}
+
 export const PROVIDER_ICON_NAMES = [
   "openai",
   "anthropic",
@@ -59,6 +73,7 @@ export type ProviderCapability = {
   icon: ProviderIconMetadata;
   detectionPriority: number;
   keyPatterns: readonly RegExp[];
+  chatSupported: boolean;
 };
 
 const FULL_CHECKS = VALIDATION_CHECKS;
@@ -94,6 +109,7 @@ export const PROVIDER_CAPABILITIES = [
     },
     detectionPriority: 30,
     keyPatterns: [/^sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]+$/],
+    chatSupported: true,
   },
   {
     id: "anthropic",
@@ -111,6 +127,7 @@ export const PROVIDER_CAPABILITIES = [
     },
     detectionPriority: 10,
     keyPatterns: [/^sk-ant-[A-Za-z0-9_-]+$/],
+    chatSupported: true,
   },
   {
     id: "groq",
@@ -128,6 +145,7 @@ export const PROVIDER_CAPABILITIES = [
     },
     detectionPriority: 40,
     keyPatterns: [/^gsk_[A-Za-z0-9_-]+$/],
+    chatSupported: true,
   },
   {
     id: "stripe",
@@ -145,6 +163,7 @@ export const PROVIDER_CAPABILITIES = [
     },
     detectionPriority: 20,
     keyPatterns: [/^(?:sk|rk)_(?:live|test)_[A-Za-z0-9]+$/],
+    chatSupported: false,
   },
   {
     id: "github",
@@ -167,6 +186,7 @@ export const PROVIDER_CAPABILITIES = [
       /^gh[pousr]_[A-Za-z0-9_]+$/,
       /^github_pat_[A-Za-z0-9_]+$/,
     ],
+    chatSupported: false,
   },
   {
     id: "twitter",
@@ -185,6 +205,7 @@ export const PROVIDER_CAPABILITIES = [
     },
     detectionPriority: 100,
     keyPatterns: [/^A{10,}[A-Za-z0-9%_-]+$/],
+    chatSupported: false,
   },
   {
     id: "gemini",
@@ -203,6 +224,7 @@ export const PROVIDER_CAPABILITIES = [
     },
     detectionPriority: 70,
     keyPatterns: [/^AIza[0-9A-Za-z_-]{35}$/],
+    chatSupported: true,
   },
   {
     id: "supabase",
@@ -221,6 +243,7 @@ export const PROVIDER_CAPABILITIES = [
     },
     detectionPriority: 60,
     keyPatterns: [/^sb_(?:publishable|secret)_[A-Za-z0-9_-]+$/],
+    chatSupported: false,
   },
   {
     id: "aws",
@@ -240,6 +263,7 @@ export const PROVIDER_CAPABILITIES = [
     },
     detectionPriority: 80,
     keyPatterns: [/^(?:AKIA|ASIA)[A-Z0-9]{16}$/],
+    chatSupported: false,
   },
   {
     id: "custom",
@@ -258,6 +282,7 @@ export const PROVIDER_CAPABILITIES = [
     },
     detectionPriority: 1000,
     keyPatterns: [],
+    chatSupported: false,
   },
 ] as const satisfies readonly ProviderCapability[];
 
