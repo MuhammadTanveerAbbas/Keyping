@@ -278,7 +278,7 @@ export default function BenchmarksPage() {
                         {entry.usage.totalTokens ?? 0}
                       </td>
                       <td className="px-2 py-2 font-mono text-xs tabular-nums text-slate-600">
-                        {entry.keyPreview}
+                        {`····${entry.keyPreview}`}
                       </td>
                     </tr>
                   ))}

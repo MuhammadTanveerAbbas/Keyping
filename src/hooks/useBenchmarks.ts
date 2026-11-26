@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   MAX_BENCHMARK_PAIRS,
   type BenchmarkPair,
@@ -128,6 +129,7 @@ export function useBenchmarks() {
         }, user.id);
         const saved = await saveRun(row);
         if (saved.ok) notifyDataChanged("runs");
+        else toast.warning(saved.message || "Could not save the run");
       }
       setResult(response);
       return response;

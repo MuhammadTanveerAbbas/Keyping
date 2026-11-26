@@ -22,14 +22,19 @@ const RETRY_OPTIONS = {
 // Static per-provider allowlist of model id prefixes. Chat and benchmark
 // calls check the requested model here instead of calling the provider's
 // models endpoint, which would be an uncharged provider call on every turn.
-// Prefixes cover the published model families, so a newly released id in an
-// existing family keeps working without a code change. The model is still
-// encoded in the request URL, so a crafted suffix cannot escape its path
-// segment even when it passes a prefix check.
-const MODEL_ALLOWLIST: Readonly<Partial<Record<ProviderId, readonly string[]>>> = {
-  openai: ["gpt-", "o1", "o3", "o4", "chatgpt-"],
+// Prefixes cover published model families, so a newly released id in an
+// existing family keeps working. To add a new family, append its id prefix to
+// that provider's list below. The model is still encoded in the request URL,
+// so a crafted suffix cannot escape its path segment even when it passes a
+// prefix check.
+export const MODEL_ALLOWLIST: Readonly<Partial<Record<ProviderId, readonly string[]>>> = {
+  openai: ["gpt-", "chatgpt-", "o1", "o3", "o4", "ft:"],
   anthropic: ["claude-"],
-  groq: ["llama-", "mixtral-", "mistral-", "gemma-", "deepseek-", "qwen-"],
+  groq: [
+    "llama-", "llama3-", "meta-llama/", "mixtral-", "mistral-", "gemma-",
+    "deepseek-", "qwen-", "qwen/", "openai/", "moonshotai/", "minimaxai/",
+    "canopylabs/", "meta-models/", "allam-",
+  ],
   gemini: ["gemini-", "gemma-"],
 };
 
