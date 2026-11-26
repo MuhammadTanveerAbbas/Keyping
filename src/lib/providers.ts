@@ -12,7 +12,9 @@ import {
 // here produced a second import path for the same value and nothing imported it
 // through this one.
 export {
+  CHAT_PROVIDERS,
   getProviderCapability,
+  isChatProvider,
   isProviderId,
   PROVIDER_CAPABILITIES,
 } from "../../supabase/functions/_shared/provider-contract.ts";

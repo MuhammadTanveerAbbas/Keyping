@@ -1,6 +1,13 @@
 import type { ApiErrorCode } from "../../supabase/functions/_shared/api-contract.ts";
 import { supabase } from "@/integrations/supabase/client";
 import type {
+  BenchmarkRequest,
+  BenchmarkResponse,
+  ChatRequest,
+  ChatResponse,
+  ModelListRequest,
+  ModelListResponse,
+  Operation,
   TestApiKeyRequest,
   TestApiKeyResponse,
 } from "../../supabase/functions/_shared/api-contract.ts";
@@ -101,17 +108,18 @@ async function readErrorPayload(
 }
 
 /**
- * Calls the test-api-key Edge Function and returns a validated result.
+ * Calls the shared Edge Function and parses its response in one place.
  *
  * Every call site used to call `supabase.functions.invoke` directly and
  * surface `error.message`, which discarded the error code the function had
- * already computed. Routing all three testers through this one function means
- * the payload is parsed in a single place and a future contract change only
- * has to be handled once.
+ * already computed. A validation response is keyed by `status`, while the
+ * playground responses are keyed by `operation`, so each operation is checked
+ * against the shape its caller expects.
  */
-export async function invokeTestApiKey(
-  body: TestApiKeyRequest,
-): Promise<TestApiKeyResponse> {
+async function invokeOperation<T>(
+  body: Record<string, unknown>,
+  expectedOperation: Operation,
+): Promise<T> {
   const { data, error } = await supabase.functions.invoke(TEST_API_KEY_FUNCTION, { body });
 
   if (error) {
@@ -130,11 +138,36 @@ export async function invokeTestApiKey(
     });
   }
 
-  if (!isRecord(data) || typeof data.status !== "string") {
+  const shapeMatches = expectedOperation === "validate"
+    ? isRecord(data) && typeof data.status === "string"
+    : isRecord(data) && data.operation === expectedOperation;
+  if (!shapeMatches) {
     throw new EdgeFunctionError("The validation service returned an unreadable response.", {
       code: "UNKNOWN",
     });
   }
 
-  return data as unknown as TestApiKeyResponse;
+  return data as unknown as T;
+}
+
+/** Calls the shared Edge Function for a key validation. */
+export async function invokeTestApiKey(
+  body: TestApiKeyRequest,
+): Promise<TestApiKeyResponse> {
+  return invokeOperation<TestApiKeyResponse>(body, "validate");
+}
+
+/** Lists the models a key can reach for one chat-capable provider. */
+export async function invokeModels(body: ModelListRequest): Promise<ModelListResponse> {
+  return invokeOperation<ModelListResponse>(body, "models");
+}
+
+/** Runs a chat completion and returns the text, latency and token use. */
+export async function invokeChat(body: ChatRequest): Promise<ChatResponse> {
+  return invokeOperation<ChatResponse>(body, "chat");
+}
+
+/** Runs one prompt against up to four provider and model pairs. */
+export async function invokeBenchmark(body: BenchmarkRequest): Promise<BenchmarkResponse> {
+  return invokeOperation<BenchmarkResponse>(body, "benchmark");
 }

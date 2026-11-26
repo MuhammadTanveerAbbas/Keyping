@@ -8,7 +8,9 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 const { supabase } = await import("@/integrations/supabase/client");
-const { invokeTestApiKey } = await import("@/lib/edge-function");
+const { invokeTestApiKey, invokeModels, invokeChat, invokeBenchmark } = await import(
+  "@/lib/edge-function"
+);
 const invoke = supabase.functions.invoke as unknown as ReturnType<typeof vi.fn>;
 
 /** Builds an error shaped like the one supabase-js returns for a non-2xx. */
@@ -160,5 +162,54 @@ describe("invokeTestApiKey", () => {
     await expect(invokeTestApiKey({ provider: "openai", apiKey: "sk-test" })).rejects.toBeInstanceOf(
       EdgeFunctionError,
     );
+  });
+});
+
+describe("typed playground wrappers", () => {
+  it("each wrapper sends its operation and validates the response shape", async () => {
+    invoke.mockResolvedValueOnce({
+      data: { operation: "chat", text: "ok", usage: {}, latencyMs: 10 },
+      error: null,
+    });
+    await invokeChat({ operation: "chat", provider: "openai", apiKey: "k", model: "m", messages: [] });
+    expect(invoke).toHaveBeenCalledWith("test-api-key", expect.objectContaining({
+      body: expect.objectContaining({ operation: "chat" }),
+    }));
+  });
+
+  it("rejects a response with the wrong operation", async () => {
+    invoke.mockResolvedValueOnce({ data: { operation: "models", models: [] }, error: null });
+    await expect(invokeChat({ operation: "chat", provider: "openai", apiKey: "k", model: "m", messages: [] }))
+      .rejects.toMatchObject({ name: "EdgeFunctionError" });
+  });
+
+  it("returns the model list payload and sends the models operation", async () => {
+    invoke.mockResolvedValueOnce({
+      data: { operation: "models", provider: "openai", models: ["gpt-4o"] },
+      error: null,
+    });
+    await expect(
+      invokeModels({ operation: "models", provider: "openai", apiKey: "k" }),
+    ).resolves.toEqual({ operation: "models", provider: "openai", models: ["gpt-4o"] });
+    expect(invoke).toHaveBeenCalledWith("test-api-key", expect.objectContaining({
+      body: expect.objectContaining({ operation: "models" }),
+    }));
+  });
+
+  it("returns the benchmark payload and sends the benchmark operation", async () => {
+    invoke.mockResolvedValueOnce({
+      data: { operation: "benchmark", results: [], successRate: 0 },
+      error: null,
+    });
+    await expect(
+      invokeBenchmark({
+        operation: "benchmark",
+        pairs: [{ provider: "openai", model: "m", key: "k", keyPreview: "k" }],
+        prompt: "hi",
+      }),
+    ).resolves.toEqual({ operation: "benchmark", results: [], successRate: 0 });
+    expect(invoke).toHaveBeenCalledWith("test-api-key", expect.objectContaining({
+      body: expect.objectContaining({ operation: "benchmark" }),
+    }));
   });
 });
