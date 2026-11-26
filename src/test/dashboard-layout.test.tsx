@@ -90,6 +90,11 @@ describe("DashboardLayout navigation", () => {
     expect(navSections[0]!.items.map((i) => i.label)).toEqual(["Tester", "Playground", "Benchmarks", "Bulk test"]);
   });
 
+  it("links Run reports to the reports route", () => {
+    const review = navSections.find((section) => section.label === "Review");
+    expect(review?.items.find((item) => item.label === "Run reports")?.to).toBe("/dashboard/reports");
+  });
+
   it("uses a flat active row and sentence case section labels", async () => {
     await renderLayout();
 
@@ -107,6 +112,31 @@ describe("DashboardLayout navigation", () => {
       expect(label.className).not.toContain("uppercase");
       expect(label.className).not.toMatch(/tracking-(wide|wider|widest)/);
     }
+  });
+
+  it("keeps Alerts and Bulk test in the mobile bar", async () => {
+    await renderLayout();
+
+    const mobile = container.querySelector('nav[aria-label="Mobile navigation"]');
+    expect(mobile).not.toBeNull();
+
+    const links = Array.from(mobile?.querySelectorAll("a") ?? []);
+    const labels = links.map((link) => link.textContent?.trim());
+    expect(labels).toContain("Bulk test");
+    expect(labels).toContain("Alerts");
+
+    const more = Array.from(mobile?.querySelectorAll("button") ?? []).find(
+      (button) => button.getAttribute("aria-label") === "More navigation",
+    );
+    expect(more).toBeDefined();
+    act(() => {
+      more?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+
+    const sheet = document.querySelector('[role="dialog"]');
+    expect(sheet).not.toBeNull();
+    expect(sheet?.textContent).toContain("Playground");
+    expect(sheet?.textContent).toContain("Run reports");
   });
 });
 

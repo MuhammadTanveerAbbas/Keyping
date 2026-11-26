@@ -40,7 +40,7 @@ export const navSections: NavSection[] = [
     items: [
       { to: "/dashboard/analytics", label: "Analytics", icon: BarChart3, end: false },
       { to: "/dashboard/history", label: "History", icon: History, end: false },
-      { to: "/dashboard/run-reports", label: "Run reports", icon: FileText, end: false },
+      { to: "/dashboard/reports", label: "Run reports", icon: FileText, end: false },
       { to: "/dashboard/alerts", label: "Expiry alerts", icon: Bell, end: false },
     ],
   },

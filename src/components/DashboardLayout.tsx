@@ -1,5 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { Command, LogOut, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
+import { Command, Ellipsis, LogOut, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -13,13 +13,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { onDataChanged } from "@/lib/data-events";
 
+// Five compact rows keep labels readable on a narrow screen. The remaining
+// sections live behind the More entry, which lists every page in flat rows.
 const mobileNavItems = [
-  navSections[0]!.items[0]!,
-  navSections[0]!.items[1]!,
-  navSections[1]!.items[0]!,
-  navSections[1]!.items[1]!,
-  navSections[2]!.items[0]!,
-  { to: "/dashboard/settings", label: "Settings", icon: Settings, end: false },
+  { ...navSections[0]!.items[0]!, label: "Tester" },
+  { ...navSections[0]!.items[3]!, label: "Bulk test" },
+  { ...navSections[1]!.items[1]!, label: "History" },
+  { ...navSections[1]!.items[3]!, label: "Alerts" },
 ];
 
 export default function DashboardLayout() {
@@ -28,6 +28,7 @@ export default function DashboardLayout() {
   const location = useLocation();
   const [totalTests, setTotalTests] = useState<number | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const displayName = user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Account";
@@ -213,6 +214,63 @@ export default function DashboardLayout() {
             )}
           </NavLink>
         ))}
+
+        <Dialog.Root open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+          <Dialog.Trigger asChild>
+            <button
+              type="button"
+              aria-label="More navigation"
+              aria-haspopup="dialog"
+              className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-transparent" aria-hidden="true">
+                <Ellipsis className="h-4 w-4" />
+              </span>
+              <span className="w-full truncate px-0.5 text-center">More</span>
+            </button>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/30" />
+            <Dialog.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[70dvh] overflow-y-auto rounded-t-xl border-t border-slate-200 bg-white p-4 focus:outline-none">
+              <Dialog.Title className="text-sm font-semibold text-slate-900">All pages</Dialog.Title>
+              {navSections.map((section) => (
+                <div key={section.label} className="mt-4">
+                  <p className="mb-2 px-2 text-xs font-medium text-slate-500">{section.label}</p>
+                  <div className="space-y-1">
+                    {section.items.map(({ to, icon: Icon, label, end }) => (
+                      <NavLink
+                        key={to}
+                        to={to}
+                        end={end}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={({ isActive }) =>
+                          cn(
+                            "flex h-9 items-center gap-2 rounded-lg border border-transparent px-2 text-sm font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600",
+                            isActive && "border-slate-200 bg-slate-100 text-slate-900",
+                          )
+                        }
+                      >
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{label}</span>
+                      </NavLink>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <div className="mt-4 border-t border-slate-200 pt-2">
+                <NavLink
+                  to="/dashboard/settings"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex h-9 items-center gap-2 rounded-lg border border-transparent px-2 text-sm font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                >
+                  <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Settings
+                </NavLink>
+              </div>
+              <Dialog.Close className="sr-only">Close</Dialog.Close>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
       </nav>
 
       <aside
