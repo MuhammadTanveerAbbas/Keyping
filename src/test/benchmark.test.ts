@@ -17,6 +17,21 @@ vi.mock("@/lib/edge-function", async (importOriginal) => {
   return { ...actual, invokeBenchmark };
 });
 
+// The hook reads the signed-in user so a successful run can be saved.
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({
+    user: { id: "user-1" },
+    session: null,
+    loading: false,
+    error: null,
+    signInWithGoogle: vi.fn(),
+    signInWithEmail: vi.fn(),
+    signUpWithEmail: vi.fn(),
+    resetPassword: vi.fn(),
+    signOut: vi.fn(),
+  }),
+}));
+
 const pair: BenchmarkPair = {
   provider: "openai",
   model: "gpt-4o-mini",
@@ -130,7 +145,7 @@ describe("benchmark requests", () => {
     harness.unmount();
   });
 
-  it("rebuilds a caller supplied full key preview as a masked preview", () => {
+  it("stores a caller supplied full key as only its last four characters", () => {
     const fullKey = "sk-live-secret-9xyz";
     const harness = mountHook();
     act(() => {
@@ -145,8 +160,9 @@ describe("benchmark requests", () => {
     });
 
     const stored = harness.current.pairs[0];
-    expect(stored?.keyPreview).toBe("····9xyz");
+    expect(stored?.keyPreview).toBe("9xyz");
     expect(stored?.keyPreview).not.toContain(fullKey);
+    expect(stored?.keyPreview).toHaveLength(4);
     expect(stored?.key).toBe(fullKey);
     harness.unmount();
   });

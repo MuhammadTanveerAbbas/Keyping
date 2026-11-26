@@ -8,6 +8,7 @@
  */
 
 import { buildCsv } from "@/lib/csv";
+import { supabase } from "@/integrations/supabase/client";
 
 export type RunOperation = "chat" | "benchmark";
 
@@ -41,6 +42,70 @@ export function maskKey(key: string): string {
   const trimmed = key.trim();
   if (trimmed.length <= 4) return "****";
   return trimmed.slice(-4);
+}
+
+/** What a caller supplies when a chat or benchmark finishes successfully. */
+export type RunRowInput = {
+  operation: RunOperation;
+  provider: string;
+  model: string | null;
+  keys: string[];
+  prompt: string | null;
+  result: Record<string, unknown>;
+  successRate: number | null;
+  latencyMs: number | null;
+};
+
+/** The insert shape. The database fills id and created_at. */
+export type RunRow = Omit<Run, "id" | "created_at">;
+
+/**
+ * Builds one row for public.runs and masks every key before it is stored.
+ *
+ * The table allows at most four characters per preview. A full key never
+ * reaches the insert, so a later read cannot expose one from a saved report.
+ */
+export function buildRunRow(input: RunRowInput, userId: string): RunRow {
+  const previews = input.keys.slice(0, 4).map(maskKey);
+  return {
+    user_id: userId,
+    operation: input.operation,
+    provider: input.provider,
+    model: input.model,
+    key_previews: previews.length > 0 ? previews : ["****"],
+    prompt: input.prompt,
+    result: input.result,
+    success_rate: input.successRate,
+    latency_ms: input.latencyMs,
+  };
+}
+
+type RunsInsertQuery = {
+  insert(row: RunRow): Promise<{ error: { message: string } | null }>;
+};
+
+type RunsInsertTable = {
+  from(table: "runs"): RunsInsertQuery;
+};
+
+// The runs table is not in the generated Database type yet. This is the one
+// boundary that describes the insert.
+const runsInsertTable = supabase as unknown as RunsInsertTable;
+
+/** Inserts one run row. A failed save never breaks the operation that made it. */
+export async function saveRun(
+  row: RunRow,
+): Promise<{ ok: boolean; message?: string }> {
+  try {
+    const { error } = await runsInsertTable.from("runs").insert(row);
+    if (error) return { ok: false, message: error.message };
+    return { ok: true };
+  } catch (cause) {
+    return {
+      ok: false,
+      message: cause instanceof Error ? cause.message : "Could not save the run",
+    };
+  }
 }
 
 function finiteNumber(value: unknown): number | null {

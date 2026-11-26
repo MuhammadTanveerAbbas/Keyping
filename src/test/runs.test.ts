@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskKey, normalizeRuns, runsToCsv } from "@/lib/runs";
+import { buildRunRow, maskKey, normalizeRuns, runsToCsv } from "@/lib/runs";
 import type { Run } from "@/lib/runs";
 
 describe("maskKey", () => {
@@ -11,6 +11,28 @@ describe("maskKey", () => {
     expect(maskKey("91QK")).toBe("****");
     expect(maskKey("abc")).toBe("****");
     expect(maskKey("")).toBe("****");
+  });
+});
+
+describe("buildRunRow", () => {
+  it("saves only masked previews of at most four characters", () => {
+    const fullKey = "sk-live-secret-91QK";
+    const row = buildRunRow({
+      operation: "benchmark",
+      provider: "openai",
+      model: "gpt-4o-mini",
+      keys: [fullKey, "gsk-test-wxyz"],
+      prompt: "hi",
+      result: {},
+      successRate: 1,
+      latencyMs: 100,
+    }, "user-1");
+
+    expect(row.user_id).toBe("user-1");
+    expect(row.key_previews).toEqual(["91QK", "wxyz"]);
+    expect(row.key_previews.every((preview) => preview.length <= 4)).toBe(true);
+    expect(JSON.stringify(row)).not.toContain(fullKey);
+    expect(JSON.stringify(row)).not.toContain("gsk-test");
   });
 });
 

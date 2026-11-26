@@ -126,7 +126,7 @@ export default function BenchmarksPage() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-slate-900">{entry.model}</p>
                   <p className="truncate text-xs text-slate-500">
-                    {providerNames.get(entry.provider) ?? entry.provider} (key {entry.keyPreview})
+                    {providerNames.get(entry.provider) ?? entry.provider} (key ····{entry.keyPreview})
                   </p>
                 </div>
                 <button

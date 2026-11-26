@@ -6,9 +6,11 @@ import {
   type BenchmarkResponse,
 } from "../../supabase/functions/_shared/api-contract.ts";
 import { buildBenchmarkRequest } from "@/lib/benchmark";
+import { useAuth } from "@/lib/auth";
+import { notifyDataChanged } from "@/lib/data-events";
 import { describeEdgeFunctionError, invokeBenchmark } from "@/lib/edge-function";
-import { keyPreview } from "@/lib/playground";
 import { isChatProvider } from "@/lib/providers";
+import { buildRunRow, maskKey, saveRun } from "@/lib/runs";
 
 function describeValidationError(code: string): string {
   switch (code) {
@@ -26,6 +28,7 @@ function describeValidationError(code: string): string {
 }
 
 export function useBenchmarks() {
+  const { user } = useAuth();
   const [pairs, setPairs] = useState<BenchmarkPair[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,13 +64,14 @@ export function useBenchmarks() {
       return false;
     }
 
-    // Rebuild the preview from the key. A caller cannot put a full key on
-    // screen by supplying its own preview value here.
+    // Rebuild the preview from the key. Stored previews are at most four
+    // characters. A caller cannot put a full key in a run by supplying its own
+    // preview value here. Dots are added only when the page displays one.
     const masked: BenchmarkPair = {
       provider: pair.provider,
       model: pair.model,
       key: pair.key,
-      keyPreview: keyPreview(pair.key),
+      keyPreview: maskKey(pair.key),
     };
     commit([...pairsRef.current, masked]);
     setError(null);
@@ -106,6 +110,25 @@ export function useBenchmarks() {
         );
         return null;
       }
+      if (user) {
+        const row = buildRunRow({
+          operation: "benchmark",
+          provider: request.pairs[0]?.provider ?? "unknown",
+          model: request.pairs[0]?.model ?? null,
+          keys: request.pairs.map((entry) => entry.key),
+          prompt,
+          result: response as unknown as Record<string, unknown>,
+          successRate: response.successRate,
+          latencyMs: response.results.length > 0
+            ? Math.round(
+                response.results.reduce((sum, entry) => sum + entry.latencyMs, 0) /
+                  response.results.length,
+              )
+            : null,
+        }, user.id);
+        const saved = await saveRun(row);
+        if (saved.ok) notifyDataChanged("runs");
+      }
       setResult(response);
       return response;
     } catch (cause) {
@@ -115,7 +138,7 @@ export function useBenchmarks() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
 
   return { pairs, addPair, removePair, run, loading, error, result };
 }

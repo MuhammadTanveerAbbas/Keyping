@@ -16,7 +16,7 @@
 export const DATA_CHANGED_EVENT = "keyping:data-changed";
 
 /** Which dataset changed, so a hook only refetches for data it owns. */
-export type Dataset = "key_tests" | "alerts" | "notification_preferences";
+export type Dataset = "key_tests" | "alerts" | "notification_preferences" | "runs";
 
 /** Announces that a dataset was created, updated, or deleted. */
 export function notifyDataChanged(dataset: Dataset): void {

@@ -48,10 +48,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-/** Shows a stored preview as-is and truncates any longer value to its tail. */
+/** Adds display dots to a stored preview. Stored data is left untouched. */
 function shortPreview(value: unknown): string {
-  if (typeof value !== "string" || value.length === 0) return "****";
-  return value.length > 4 ? maskKey(value) : value;
+  if (typeof value !== "string" || value.length === 0) return "····****";
+  const tail = value.length > 4 ? maskKey(value) : value;
+  return `····${tail}`;
 }
 
 function providerName(id: string): string {
@@ -358,7 +359,7 @@ export default function ReportsPage() {
               <div>
                 <dt className="text-xs font-medium text-slate-500">Key references</dt>
                 <dd className="mt-1 font-mono text-sm text-slate-800">
-                  {selectedRun.key_previews.join(" ")}
+                  {selectedRun.key_previews.map(shortPreview).join(" ")}
                 </dd>
               </div>
               <div>

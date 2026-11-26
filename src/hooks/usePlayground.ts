@@ -4,9 +4,12 @@ import {
   type ChatMessage,
   type ChatResponse,
 } from "../../supabase/functions/_shared/api-contract.ts";
+import { useAuth } from "@/lib/auth";
+import { notifyDataChanged } from "@/lib/data-events";
 import { describeEdgeFunctionError, invokeChat, invokeModels } from "@/lib/edge-function";
 import { buildChatRequest, modelCacheKey } from "@/lib/playground";
 import { PROVIDERS, isChatProvider, type ProviderId } from "@/lib/providers";
+import { buildRunRow, saveRun } from "@/lib/runs";
 
 type SendArgs = {
   provider: ProviderId;
@@ -18,6 +21,7 @@ type SendArgs = {
 const chatProviders = PROVIDERS.filter((provider) => isChatProvider(provider.id));
 
 export function usePlayground() {
+  const { user } = useAuth();
   const [models, setModels] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,12 +66,27 @@ export function usePlayground() {
       return null;
     }
 
+    const sentMessages = messages.slice(-MAX_CHAT_MESSAGES);
     setResult(null);
     setLoading(true);
     setError(null);
     try {
-      const request = buildChatRequest(provider, key, model, messages.slice(-MAX_CHAT_MESSAGES));
+      const request = buildChatRequest(provider, key, model, sentMessages);
       const response = await invokeChat(request);
+      if (user) {
+        const row = buildRunRow({
+          operation: "chat",
+          provider: request.provider,
+          model: request.model,
+          keys: [key],
+          prompt: sentMessages[sentMessages.length - 1]?.content ?? null,
+          result: { messages: sentMessages, text: response.text, usage: response.usage },
+          successRate: null,
+          latencyMs: response.latencyMs,
+        }, user.id);
+        const saved = await saveRun(row);
+        if (saved.ok) notifyDataChanged("runs");
+      }
       setResult(response);
       return response;
     } catch (cause) {
@@ -76,7 +95,7 @@ export function usePlayground() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
 
   return { chatProviders, models, loadModels, send, loading, error, result };
 }

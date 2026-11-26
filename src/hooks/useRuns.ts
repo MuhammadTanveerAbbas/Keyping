@@ -9,11 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
-import {
-  onDataChanged,
-  notifyDataChanged,
-  type Dataset,
-} from "@/lib/data-events";
+import { onDataChanged, notifyDataChanged } from "@/lib/data-events";
 import { createRequestGuard } from "./rows";
 import { RUN_FIELDS, normalizeRuns, runStatus, type Run, type RunStatus } from "@/lib/runs";
 
@@ -42,10 +38,6 @@ type RunsTable = {
 };
 
 const runsTable = supabase as unknown as RunsTable;
-
-// `runs` is not in the shared Dataset union yet. This task cannot edit
-// data-events.ts, so the new dataset name is cast at this single boundary.
-const RUNS_DATASET = "runs" as Dataset;
 
 export function useRuns() {
   const { user } = useAuth();
@@ -110,7 +102,7 @@ export function useRuns() {
 
   // A run saved or deleted while this page is mounted refreshes the list.
   useEffect(
-    () => onDataChanged([RUNS_DATASET], () => void fetchRuns()),
+    () => onDataChanged(["runs"], () => void fetchRuns()),
     [fetchRuns],
   );
 
@@ -120,7 +112,7 @@ export function useRuns() {
       return { ok: false, message: deleteError.message };
     }
     setRuns((previous) => previous.filter((run) => run.id !== id));
-    notifyDataChanged(RUNS_DATASET);
+    notifyDataChanged("runs");
     return { ok: true };
   }, []);
 
