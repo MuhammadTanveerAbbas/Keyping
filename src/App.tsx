@@ -14,6 +14,7 @@ import { Footer } from "@/components/Footer";
 
 const AuthPage = lazy(() => import("./pages/AuthPage"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
+const PlaygroundPage = lazy(() => import("./pages/PlaygroundPage"));
 const HistoryPage = lazy(() => import("./pages/HistoryPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const AlertsPage = lazy(() => import("./pages/AlertsPage"));
@@ -122,6 +123,7 @@ const AppRoutes = () => {
           <Route path="/dashboard" element={<DashboardLayout />}>
             <Route index element={<Dashboard />} />
             <Route path="bulk" element={<BulkTestPage />} />
+            <Route path="playground" element={<PlaygroundPage />} />
             <Route path="analytics" element={<AnalyticsPage />} />
             <Route path="history" element={<HistoryPage />} />
             <Route path="alerts" element={<AlertsPage />} />

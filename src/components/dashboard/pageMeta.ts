@@ -7,6 +7,10 @@ export const pageMeta: Record<string, { title: string; description?: string }> =
     title: "Bulk test",
     description: "Run multiple key checks and export a report.",
   },
+  "/dashboard/playground": {
+    title: "Playground",
+    description: "Chat with a provider model and review latency and token use.",
+  },
   "/dashboard/analytics": {
     title: "Analytics",
     description: "Explore validation trends, uptime, latency, and provider health.",

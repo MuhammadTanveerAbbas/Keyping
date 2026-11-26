@@ -18,6 +18,7 @@ import {
   Bell,
   History,
   LogOut,
+  MessageSquare,
   Package,
   Settings,
   Users,
@@ -27,6 +28,7 @@ import { cn } from "@/lib/utils";
 
 const navCommands = [
   { label: "Tester",          icon: Zap,       to: "/dashboard",             keywords: "test api key ping",               shortcut: "T", description: "Validate an API key" },
+  { label: "Playground",      icon: MessageSquare, to: "/dashboard/playground", keywords: "chat model prompt messages", shortcut: "P", description: "Chat with a provider model" },
   { label: "Request Lab",     icon: ArrowRight, to: "/dashboard#request-lab", keywords: "request endpoint custom response", shortcut: "R", description: "Custom HTTP request builder" },
   { label: "Bulk Test",       icon: Package,    to: "/dashboard/bulk",        keywords: "batch multiple",                  shortcut: "B", description: "Test many keys at once" },
   { label: "Analytics",       icon: BarChart3,  to: "/dashboard/analytics",   keywords: "statistics charts graphs",        shortcut: "A", description: "Usage stats and charts" },
