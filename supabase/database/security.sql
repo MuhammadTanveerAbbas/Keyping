@@ -5,6 +5,7 @@ REVOKE ALL ON FUNCTION public.update_updated_at_column() FROM PUBLIC, anon, auth
 REVOKE ALL ON FUNCTION private.add_team_owner_membership() FROM PUBLIC, anon, authenticated;
 
 ALTER TABLE public.key_tests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.team_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.team_invites ENABLE ROW LEVEL SECURITY;
@@ -185,6 +186,25 @@ CREATE POLICY "Users can delete own key_tests" ON public.key_tests
   FOR DELETE TO authenticated
   USING (user_id = auth.uid());
 
+DROP POLICY IF EXISTS "Users can view own runs" ON public.runs;
+DROP POLICY IF EXISTS "Users can insert own runs" ON public.runs;
+DROP POLICY IF EXISTS "Users can update own runs" ON public.runs;
+DROP POLICY IF EXISTS "Users can delete own runs" ON public.runs;
+
+CREATE POLICY "Users can view own runs" ON public.runs
+  FOR SELECT TO authenticated
+  USING (user_id = auth.uid());
+CREATE POLICY "Users can insert own runs" ON public.runs
+  FOR INSERT TO authenticated
+  WITH CHECK (user_id = auth.uid());
+CREATE POLICY "Users can update own runs" ON public.runs
+  FOR UPDATE TO authenticated
+  USING (user_id = auth.uid())
+  WITH CHECK (user_id = auth.uid());
+CREATE POLICY "Users can delete own runs" ON public.runs
+  FOR DELETE TO authenticated
+  USING (user_id = auth.uid());
+
 DROP POLICY IF EXISTS "Users can create teams" ON public.teams;
 DROP POLICY IF EXISTS "Owners can update teams" ON public.teams;
 DROP POLICY IF EXISTS "Owners can delete teams" ON public.teams;
@@ -322,6 +342,7 @@ CREATE POLICY "Users can delete own notification preferences" ON public.notifica
   USING (user_id = auth.uid());
 
 REVOKE ALL ON public.key_tests FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.runs FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.teams FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.team_members FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.team_invites FROM PUBLIC, anon, authenticated;
@@ -330,6 +351,7 @@ REVOKE ALL ON public.alerts FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.notification_preferences FROM PUBLIC, anon, authenticated;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.key_tests TO authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.runs TO authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.teams TO authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.team_members TO authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.team_invites TO authenticated, service_role;
@@ -616,6 +638,7 @@ BEGIN
   DELETE FROM public.alerts WHERE user_id = _user_id;
   DELETE FROM public.notification_preferences WHERE user_id = _user_id;
   DELETE FROM public.key_tests WHERE user_id = _user_id;
+  DELETE FROM public.runs WHERE user_id = _user_id;
   PERFORM private.delete_auth_user(_user_id);
 END;
 $$;

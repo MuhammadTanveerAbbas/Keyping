@@ -85,6 +85,41 @@ CREATE TRIGGER set_key_tests_updated_at
   BEFORE INSERT OR UPDATE ON public.key_tests
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
+CREATE TABLE IF NOT EXISTS public.runs (
+  id             UUID        PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
+  user_id        UUID        NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  operation      TEXT        NOT NULL,
+  provider       TEXT        NOT NULL,
+  model          TEXT,
+  key_previews  TEXT[]      NOT NULL,
+  prompt         TEXT,
+  result         JSONB       NOT NULL,
+  success_rate   DOUBLE PRECISION,
+  latency_ms     INTEGER,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT runs_operation_supported
+    CHECK (operation IN ('chat', 'benchmark')),
+  CONSTRAINT runs_key_previews_length
+    CHECK (cardinality(key_previews) BETWEEN 1 AND 4),
+  CONSTRAINT runs_prompt_length
+    CHECK (prompt IS NULL OR char_length(prompt) <= 32768),
+  CONSTRAINT runs_result_object
+    CHECK (jsonb_typeof(result) = 'object'),
+  CONSTRAINT runs_success_rate_range
+    CHECK (success_rate IS NULL OR success_rate BETWEEN 0 AND 1),
+  CONSTRAINT runs_latency_nonnegative
+    CHECK (latency_ms IS NULL OR latency_ms >= 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_runs_user_id
+  ON public.runs(user_id);
+CREATE INDEX IF NOT EXISTS idx_runs_created_at
+  ON public.runs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_runs_operation
+  ON public.runs(operation);
+CREATE INDEX IF NOT EXISTS idx_runs_user_created_at
+  ON public.runs(user_id, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS public.teams (
   id         UUID        PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
   name       TEXT        NOT NULL,

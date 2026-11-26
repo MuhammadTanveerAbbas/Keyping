@@ -77,6 +77,32 @@ CREATE TABLE IF NOT EXISTS public.notification_preferences (
     CHECK (updated_at >= created_at)
 );
 
+CREATE TABLE IF NOT EXISTS public.runs (
+  id             UUID        PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
+  user_id        UUID        NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  operation      TEXT        NOT NULL,
+  provider       TEXT        NOT NULL,
+  model          TEXT,
+  key_previews  TEXT[]      NOT NULL,
+  prompt         TEXT,
+  result         JSONB       NOT NULL,
+  success_rate   DOUBLE PRECISION,
+  latency_ms     INTEGER,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT runs_operation_supported
+    CHECK (operation IN ('chat', 'benchmark')),
+  CONSTRAINT runs_key_previews_length
+    CHECK (cardinality(key_previews) BETWEEN 1 AND 4),
+  CONSTRAINT runs_prompt_length
+    CHECK (prompt IS NULL OR char_length(prompt) <= 32768),
+  CONSTRAINT runs_result_object
+    CHECK (jsonb_typeof(result) = 'object'),
+  CONSTRAINT runs_success_rate_range
+    CHECK (success_rate IS NULL OR success_rate BETWEEN 0 AND 1),
+  CONSTRAINT runs_latency_nonnegative
+    CHECK (latency_ms IS NULL OR latency_ms >= 0)
+);
+
 ALTER TABLE public.team_invites ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notification_preferences ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.key_tests ENABLE ROW LEVEL SECURITY;
@@ -84,6 +110,7 @@ ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.team_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.shared_results ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.alerts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.runs ENABLE ROW LEVEL SECURITY;
 
 CREATE UNIQUE INDEX IF NOT EXISTS team_invites_token_hash_unique_idx
   ON public.team_invites(token_hash);
@@ -294,6 +321,11 @@ CREATE INDEX IF NOT EXISTS idx_key_tests_user_health_score
   ON public.key_tests(user_id, health_score) WHERE health_score IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_key_tests_user_latency_ms
   ON public.key_tests(user_id, latency_ms) WHERE latency_ms IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_runs_user_id ON public.runs(user_id);
+CREATE INDEX IF NOT EXISTS idx_runs_created_at ON public.runs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_runs_operation ON public.runs(operation);
+CREATE INDEX IF NOT EXISTS idx_runs_user_created_at ON public.runs(user_id, created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_teams_owner_id ON public.teams(owner_id);
 CREATE INDEX IF NOT EXISTS idx_teams_created_at ON public.teams(created_at DESC);
@@ -535,6 +567,20 @@ CREATE POLICY "Users can update own key_tests" ON public.key_tests
 CREATE POLICY "Users can delete own key_tests" ON public.key_tests
   FOR DELETE TO authenticated USING (user_id = auth.uid());
 
+DROP POLICY IF EXISTS "Users can view own runs" ON public.runs;
+DROP POLICY IF EXISTS "Users can insert own runs" ON public.runs;
+DROP POLICY IF EXISTS "Users can update own runs" ON public.runs;
+DROP POLICY IF EXISTS "Users can delete own runs" ON public.runs;
+
+CREATE POLICY "Users can view own runs" ON public.runs
+  FOR SELECT TO authenticated USING (user_id = auth.uid());
+CREATE POLICY "Users can insert own runs" ON public.runs
+  FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
+CREATE POLICY "Users can update own runs" ON public.runs
+  FOR UPDATE TO authenticated USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+CREATE POLICY "Users can delete own runs" ON public.runs
+  FOR DELETE TO authenticated USING (user_id = auth.uid());
+
 DROP POLICY IF EXISTS "Users can create teams" ON public.teams;
 DROP POLICY IF EXISTS "Owners can update teams" ON public.teams;
 DROP POLICY IF EXISTS "Owners can delete teams" ON public.teams;
@@ -651,6 +697,7 @@ CREATE POLICY "Users can delete own notification preferences" ON public.notifica
   FOR DELETE TO authenticated USING (user_id = auth.uid());
 
 REVOKE ALL ON public.key_tests FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.runs FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.teams FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.team_members FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.team_invites FROM PUBLIC, anon, authenticated;
@@ -659,6 +706,7 @@ REVOKE ALL ON public.alerts FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.notification_preferences FROM PUBLIC, anon, authenticated;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.key_tests TO authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.runs TO authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.teams TO authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.team_members TO authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.team_invites TO authenticated, service_role;
@@ -912,6 +960,7 @@ BEGIN
   DELETE FROM public.alerts WHERE user_id = _user_id;
   DELETE FROM public.notification_preferences WHERE user_id = _user_id;
   DELETE FROM public.key_tests WHERE user_id = _user_id;
+  DELETE FROM public.runs WHERE user_id = _user_id;
   PERFORM private.delete_auth_user(_user_id);
 END;
 $$;

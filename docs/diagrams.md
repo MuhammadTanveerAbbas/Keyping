@@ -110,6 +110,61 @@ sequenceDiagram
     Note over W: A non 2xx is never surfaced as the fixed supabase-js string. The body is read from error.context and the specific ApiErrorCode is preserved.
 ```
 
+## Chat and benchmark request flow
+
+Chat and benchmark reuse the same gateway, auth, budget and error path. The
+handler dispatches on the operation, charges one unit per provider call and
+writes the run row with masked key previews.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant T as Playground or Benchmarks component
+    participant W as invokeTestApiKey
+    participant G as Edge gateway
+    participant F as test-api-key
+    participant A as Supabase Auth
+    participant D as PostgreSQL
+    participant R as Rate limiter RPC
+    participant V as Provider
+
+    U->>T: chat or benchmark request
+    T->>W: invokeTestApiKey(body with operation)
+    W->>G: POST /functions/v1/test-api-key + Bearer JWT
+
+    alt gateway rejects the token
+        G-->>W: 401
+        W->>W: parse error.context.json()
+        W-->>T: EdgeFunctionError, code AUTHENTICATION_REQUIRED
+    end
+
+    G->>F: start function
+    F->>A: GET /auth/v1/user with the token
+    A-->>F: user id, or 401
+    F->>F: normalizeOperation, validate shape, budgetCost
+    F->>R: consume_rate_limit(user id, cost)
+    R->>D: upsert the window, drop stale windows
+    D-->>R: count
+    R-->>F: allowed true or false
+
+    alt budget spent or limiter unreachable
+        F-->>W: 429 RATE_LIMITED
+        W->>W: parse error.context.json()
+        W-->>T: readable message
+    end
+
+    F->>F: chat completion or benchmark against the provider
+    F->>V: provider request, or pinned custom request
+    V-->>F: status, text, usage, latency
+    F->>D: insert into public.runs with masked key previews
+    D-->>F: run row
+    F-->>W: 200 with the operation response
+    W-->>T: result
+
+    Note over W: A non 2xx is never surfaced as the fixed supabase-js string. The body is read from error.context and the specific ApiErrorCode is preserved.
+```
+
 ## Authentication flow
 
 ```mermaid
@@ -148,7 +203,7 @@ flowchart TB
     REQ["Signed in REST request"] --> POLICY["Row level security policy runs<br/>as the authenticated role"]
     POLICY --> TABLE{"Table"}
 
-    TABLE -->|key_tests, alerts,<br/>notification_preferences| OWN["user_id = auth.uid()<br/>select, insert, update, delete"]
+    TABLE -->|key_tests, alerts,<br/>notification_preferences, runs| OWN["user_id = auth.uid()<br/>select, insert, update, delete"]
     TABLE -->|teams| TOWN["select: private.is_team_member(id)<br/>insert: owner_id = auth.uid()<br/>update, delete: owner_id = auth.uid()<br/>WITH CHECK blocks reassigning owner_id"]
     TABLE -->|team_members| TM["select: private.is_team_member(team_id)<br/>insert: private.is_team_owner, role must be member<br/>delete: self, or the owner"]
     TABLE -->|team_invites| TI["select, delete: private.is_team_owner(team_id)<br/>no insert grant, rows come from the RPC"]
@@ -174,6 +229,7 @@ flowchart TB
 ```mermaid
 erDiagram
     auth_users ||--o{ key_tests : "owns"
+    auth_users ||--o{ runs : "owns"
     auth_users ||--o{ alerts : "owns"
     auth_users ||--|| notification_preferences : "has exactly one"
     auth_users ||--o{ teams : "owns"
@@ -227,6 +283,19 @@ erDiagram
         timestamptz tested_at
         timestamptz created_at
         timestamptz updated_at
+    }
+    runs {
+        uuid id PK
+        uuid user_id FK
+        text operation "chat or benchmark"
+        text provider
+        text model
+        text key_previews "masked, 1 to 4 chars"
+        text prompt "1 to 32768 chars"
+        jsonb result
+        double precision success_rate "0 to 1"
+        integer latency_ms
+        timestamptz created_at
     }
     shared_results {
         uuid id PK
