@@ -10,10 +10,13 @@ import {
 // VALIDATION_CHECKS, and normalizeProviderId stay in the contract module, where
 // they either define a type or are used by the Edge Function. Re-exporting them
 // here produced a second import path for the same value and nothing imported it
-// through this one.
+// through this one. getSupabaseProjectRef is re-exported here for test use, and
+// matchesProviderKey and normalizeProviderKey are exported for that same Deno
+// test suite so the key detection helpers have one shared implementation.
 export {
   CHAT_PROVIDERS,
   getProviderCapability,
+  getSupabaseProjectRef,
   isChatProvider,
   isProviderId,
   PROVIDER_CAPABILITIES,
@@ -62,7 +65,7 @@ type detectableProvider = Pick<
   "id" | "detectionPriority" | "keyPatterns"
 >;
 
-function normalizeProviderKey(value: unknown): string {
+export function normalizeProviderKey(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
@@ -73,7 +76,7 @@ function matchesPattern(value: string, pattern: RegExp): boolean {
   return new RegExp(pattern.source, flags).test(value);
 }
 
-function matchesProviderKey(
+export function matchesProviderKey(
   provider: detectableProvider,
   value: unknown,
 ): boolean {

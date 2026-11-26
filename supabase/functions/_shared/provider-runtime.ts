@@ -19,6 +19,25 @@ const RETRY_OPTIONS = {
   maxDelayMs: 1000,
 };
 
+// Static per-provider allowlist of model id prefixes. Chat and benchmark
+// calls check the requested model here instead of calling the provider's
+// models endpoint, which would be an uncharged provider call on every turn.
+// Prefixes cover the published model families, so a newly released id in an
+// existing family keeps working without a code change. The model is still
+// encoded in the request URL, so a crafted suffix cannot escape its path
+// segment even when it passes a prefix check.
+const MODEL_ALLOWLIST: Readonly<Partial<Record<ProviderId, readonly string[]>>> = {
+  openai: ["gpt-", "o1", "o3", "o4", "chatgpt-"],
+  anthropic: ["claude-"],
+  groq: ["llama-", "mixtral-", "mistral-", "gemma-", "deepseek-", "qwen-"],
+  gemini: ["gemini-", "gemma-"],
+};
+
+function isAllowedModel(provider: ProviderId, model: string): boolean {
+  const prefixes = MODEL_ALLOWLIST[provider];
+  return Boolean(prefixes?.some((prefix) => model.startsWith(prefix)));
+}
+
 type ChatEndpoint = {
   modelsUrl: string;
   chatUrl: (model: string) => string;
@@ -306,9 +325,7 @@ export async function chatCompletion(
   if (promptBytes > MAX_PROMPT_BYTES) {
     throw new Error("Prompt exceeds the maximum allowed size");
   }
-
-  const { models } = await listModels(provider, apiKey);
-  if (!models.includes(model)) {
+  if (!isAllowedModel(provider, model.trim())) {
     throw new Error("Unknown model");
   }
 

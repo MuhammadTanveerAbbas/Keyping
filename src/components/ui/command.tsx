@@ -19,7 +19,7 @@ const Command = React.forwardRef<
 ));
 Command.displayName = CommandPrimitive.displayName;
 
-/* ── Dialog — no injected close button ──────────────────────────── */
+/* ── Dialog - no injected close button ──────────────────────────── */
 const CommandDialog = ({ children, open, onOpenChange, ...props }: DialogProps) => (
   <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} {...props}>
     <DialogPortal>
@@ -130,7 +130,7 @@ const CommandSeparator = React.forwardRef<
 ));
 CommandSeparator.displayName = CommandPrimitive.Separator.displayName;
 
-/* ── Item — hover/selected = slate-100 bg only, no colour tricks ── */
+/* ── Item - hover/selected = slate-100 bg only, no colour tricks ── */
 const CommandItem = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Item>

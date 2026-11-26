@@ -22,24 +22,44 @@ Deno.test("chatCompletion rejects an oversized prompt before fetch", async () =>
   assertEquals(called, false);
 });
 
-Deno.test("chatCompletion encodes a crafted model string in the request URL", async () => {
-  const seen: string[] = [];
-  const crafted = "../evil?x#frag";
-  globalThis.fetch = ((input: string | URL | Request) => {
-    const url = String(input);
-    seen.push(url);
-    const body = url.includes(":generateContent")
-      ? { candidates: [{ content: { parts: [{ text: "ok" }] } }] }
-      : { models: [{ name: `models/${crafted}` }] };
-    return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+Deno.test("chatCompletion rejects an unknown model without a provider call", async () => {
+  let called = false;
+  globalThis.fetch = (() => {
+    called = true;
+    throw new Error("must not fetch");
   }) as typeof fetch;
-  const result = await chatCompletion("gemini", "sk-test", crafted, [
+  await assertRejects(
+    () =>
+      chatCompletion("gemini", "sk-test", "../evil?x#frag", [
+        { role: "user", content: "hi" },
+      ]),
+    Error,
+    "Unknown model",
+  );
+  assertEquals(called, false);
+});
+
+Deno.test("chatCompletion makes one call and encodes an allowed model in the URL", async () => {
+  const seen: string[] = [];
+  const model = "gemini-1.5?pro#x";
+  globalThis.fetch = ((input: string | URL | Request) => {
+    seen.push(String(input));
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: "ok" }] } }],
+        }),
+        { status: 200 },
+      ),
+    );
+  }) as typeof fetch;
+  const result = await chatCompletion("gemini", "sk-test", model, [
     { role: "user", content: "hi" },
   ]);
-  assertEquals(seen.length, 2);
+  assertEquals(seen.length, 1);
   assertEquals(
-    seen[1],
-    "https://generativelanguage.googleapis.com/v1beta/models/..%2Fevil%3Fx%23frag:generateContent",
+    seen[0],
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5%3Fpro%23x:generateContent",
   );
   assertEquals(result.text, "ok");
 });

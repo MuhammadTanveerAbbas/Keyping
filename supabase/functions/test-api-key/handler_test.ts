@@ -223,3 +223,130 @@ Deno.test("chat makes one provider call per user message and aggregates results"
     Date.now = originalNow;
   }
 });
+
+function postAsUser(body: Record<string, unknown>): Request {
+  return new Request("https://function.example", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: "Bearer valid.test.token",
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+const CHAT_BODY = {
+  operation: "chat",
+  provider: "openai",
+  apiKey: "sk-test-key",
+  model: "gpt-test",
+  messages: [{ role: "user", content: "hi" }],
+};
+
+Deno.test("an API key of four characters is rejected with 400 INVALID_REQUEST", async () => {
+  const restore = stubAuthAndBudget();
+  try {
+    const response = await handleTestApiKey(postAsUser({
+      operation: "validate",
+      provider: "openai",
+      apiKey: "abcd",
+    }));
+    assertEquals(response.status, 400);
+    assertEquals((await response.json()).errorDetails.code, "INVALID_REQUEST");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("a chat with no user messages is rejected before any budget charge", async () => {
+  const restore = stubAuthAndBudget();
+  try {
+    const response = await handleTestApiKey(postAsUser({
+      ...CHAT_BODY,
+      messages: [{ role: "assistant", content: "only an assistant turn" }],
+    }));
+    assertEquals(response.status, 400);
+    assertEquals((await response.json()).errorDetails.code, "INVALID_REQUEST");
+    assertEquals(restore.budgetCalls(), 0);
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("benchmark key previews hold at most four characters", async () => {
+  const restore = stubAuthAndBudget(() =>
+    new Response(JSON.stringify({ choices: [{ message: { content: "ok" } }] }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    })
+  );
+  try {
+    const response = await handleTestApiKey(postAsUser({
+      operation: "benchmark",
+      pairs: [{ provider: "openai", model: "gpt-test", key: "sk-secret-91QK" }],
+      prompt: "hi",
+    }));
+    assertEquals(response.status, 200);
+    const result = (await response.json()).results[0];
+    assertEquals(result.keyPreview, "91QK");
+    assertEquals(result.keyPreview.length <= 4, true);
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("chat maps provider 400 and 401 to INVALID_API_KEY with invalid", async () => {
+  for (const status of [400, 401]) {
+    const restore = stubAuthAndBudget(() =>
+      new Response("{}", { status, headers: { "content-type": "application/json" } })
+    );
+    try {
+      const response = await handleTestApiKey(postAsUser(CHAT_BODY));
+      assertEquals(response.status, 401);
+      const body = await response.json();
+      assertEquals(body.status, "invalid");
+      assertEquals(body.errorDetails.code, "INVALID_API_KEY");
+    } finally {
+      restore();
+    }
+  }
+});
+
+Deno.test("chat maps provider 429 to RATE_LIMITED with limited", async () => {
+  const restore = stubAuthAndBudget(() =>
+    new Response("{}", { status: 429, headers: { "content-type": "application/json" } })
+  );
+  try {
+    const response = await handleTestApiKey(postAsUser(CHAT_BODY));
+    assertEquals(response.status, 429);
+    const body = await response.json();
+    assertEquals(body.status, "limited");
+    assertEquals(body.errorDetails.code, "RATE_LIMITED");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("benchmark maps provider 401 to invalid and 429 to limited", async () => {
+  const benchmarkBody = {
+    operation: "benchmark",
+    pairs: [{ provider: "openai", model: "gpt-test", key: "sk-test-key" }],
+    prompt: "hi",
+  };
+  let providerStatus = 401;
+  const restore = stubAuthAndBudget(() =>
+    new Response("{}", {
+      status: providerStatus,
+      headers: { "content-type": "application/json" },
+    })
+  );
+  try {
+    const invalid = await handleTestApiKey(postAsUser(benchmarkBody));
+    assertEquals((await invalid.json()).results[0].status, "invalid");
+    providerStatus = 429;
+    const limited = await handleTestApiKey(postAsUser(benchmarkBody));
+    assertEquals((await limited.json()).results[0].status, "limited");
+  } finally {
+    restore();
+  }
+});

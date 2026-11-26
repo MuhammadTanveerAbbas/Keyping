@@ -193,7 +193,7 @@ function errorResponse(
   extra: Record<string, unknown> = {},
 ): Response {
   const payload = {
-    status: status >= 500 ? "limited" : "invalid",
+    status: code === "RATE_LIMITED" || status >= 500 ? "limited" : "invalid",
     error: message,
     errorDetails: structuredError(code, message, retryable),
     ...extra,
@@ -281,6 +281,12 @@ function normalizeApiKey(value: unknown): string {
     throw new EndpointValidationError(
       "INVALID_ENDPOINT",
       "API key is required",
+    );
+  }
+  if (apiKey.length <= 4) {
+    throw new EndpointValidationError(
+      "INVALID_ENDPOINT",
+      "API key must be longer than four characters",
     );
   }
   if (apiKey.length > MAX_API_KEY_LENGTH) {
@@ -628,6 +634,14 @@ function normalizeMessages(value: unknown): ChatMessage[] {
     bytes += new TextEncoder().encode(message.content).byteLength;
     messages.push({ role: message.role, content: message.content });
   }
+  // A chat of only assistant turns would be charged without ever reaching a
+  // provider, so reject it during normalization, before any budget is spent.
+  if (!messages.some((message) => message.role === "user")) {
+    throw new OperationValidationError(
+      "INVALID_REQUEST",
+      "chat requires at least one user message",
+    );
+  }
   if (bytes > MAX_PROMPT_BYTES) {
     throw new OperationValidationError(
       "PROMPT_TOO_LARGE",
@@ -638,7 +652,7 @@ function normalizeMessages(value: unknown): ChatMessage[] {
 }
 
 function maskKey(key: string): string {
-  return `****${key.slice(-4)}`;
+  return key.slice(-4);
 }
 
 function normalizePairs(value: unknown): BenchmarkPair[] {
@@ -901,7 +915,13 @@ async function dispatchBenchmark(
       latencyMs = outcome.latencyMs;
       usage = outcome.usage;
       status = outcome.error
-        ? outcome.error.retryable ? "limited" : "invalid"
+        ? outcome.error.code === "RATE_LIMITED"
+          ? "limited"
+          : outcome.error.code === "INVALID_API_KEY"
+          ? "invalid"
+          : outcome.error.retryable
+          ? "limited"
+          : "invalid"
         : "valid";
       logEvent("benchmark_pair", {
         provider: pair.provider,
