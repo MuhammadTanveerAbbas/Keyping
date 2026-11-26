@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./public/favicon.svg" alt="Keyping Logo" width="80" height="80" />
+<img src="./public/Keyping.png" alt="Keyping Logo" width="80" height="80" />
 
 # KeyPing
 
