@@ -23,6 +23,7 @@ import {
   invokeTestApiKey,
 } from "@/lib/edge-function";
 import { downloadCsv } from "@/lib/csv";
+import { MAX_ROWS } from "@/lib/bulk";
 import type { TestApiKeyRequest } from "../../supabase/functions/_shared/api-contract.ts";
 import type { ProviderId } from "../../supabase/functions/_shared/provider-contract.ts";
 import {
@@ -88,7 +89,6 @@ const createRow = (): BulkRow => ({
   result: null,
 });
 
-const MAX_ROWS = 10;
 const MAX_KEY_LENGTH = 512;
 
 function validateRow(row: BulkRow): string | null {
@@ -320,7 +320,7 @@ export default function BulkTestPage() {
       <PageShell width="md">
         <PageHeader
           title="Bulk Test"
-          description="Validate up to 10 keys in one session. Add a custom HTTPS endpoint when a provider is not listed."
+          description="Validate up to 50 keys in one session. Add a custom HTTPS endpoint when a provider is not listed."
           action={
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" onClick={exportCsv} disabled={!hasResults || exporting !== null} className={cn("h-10 border-slate-200 bg-white", dashGhostBtn)}>
