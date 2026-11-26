@@ -5,7 +5,7 @@ import {
   type ChatResponse,
 } from "../../supabase/functions/_shared/api-contract.ts";
 import { describeEdgeFunctionError, invokeChat, invokeModels } from "@/lib/edge-function";
-import { buildChatRequest, keyPreview } from "@/lib/playground";
+import { buildChatRequest, modelCacheKey } from "@/lib/playground";
 import { PROVIDERS, isChatProvider, type ProviderId } from "@/lib/providers";
 
 type SendArgs = {
@@ -22,14 +22,15 @@ export function usePlayground() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ChatResponse | null>(null);
-  // Models are cached per provider and key preview. The full key is never
-  // kept in state, only the last four characters that identify it on screen.
+  // Models are cached per provider and a digest of the whole key. Two keys
+  // that end in the same four characters get separate entries. The key itself
+  // is never kept in state.
   const modelCache = useRef(new Map<string, string[]>());
 
   const loadModels = useCallback(async (provider: ProviderId, key: string) => {
     if (!isChatProvider(provider) || key.trim().length === 0) return;
 
-    const cacheKey = `${provider}:${keyPreview(key)}`;
+    const cacheKey = modelCacheKey(provider, key);
     const cached = modelCache.current.get(cacheKey);
     if (cached) {
       setModels(cached);

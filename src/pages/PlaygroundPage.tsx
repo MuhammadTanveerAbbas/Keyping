@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Loader2, Send } from "lucide-react";
 import {
@@ -7,7 +7,7 @@ import {
 } from "../../supabase/functions/_shared/api-contract.ts";
 import { Notice, PageHeader, PageShell, Panel } from "@/components/dashboard/ui";
 import { usePlayground } from "@/hooks/usePlayground";
-import { keyPreview, summarizeChat } from "@/lib/playground";
+import { keyPreview, modelCacheKey, summarizeChat } from "@/lib/playground";
 import { isChatProvider, isProviderId, type ProviderId } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 
@@ -35,21 +35,28 @@ export default function PlaygroundPage() {
   const [requestMessages, setRequestMessages] = useState<ChatMessage[]>([]);
 
   const isChat = provider !== null && isChatProvider(provider);
-  const cacheKey = provider ? `${provider}:${keyPreview(key)}` : "";
+  const cacheKey = provider ? modelCacheKey(provider, key) : "";
   const modelsReady = isChat && key.trim().length > 0 && loadedFor === cacheKey && models.length > 0;
   const canSend =
     modelsReady && model.length > 0 && draft.trim().length > 0 && !loading &&
     messages.length < MAX_CHAT_MESSAGES;
   const summary = result ? summarizeChat(requestMessages, result) : null;
 
-  const resetChat = () => {
+  const resetChat = useCallback(() => {
     setKey("");
     setModel("");
     setLoadedFor("");
     setDraft("");
     setMessages([]);
     setRequestMessages([]);
-  };
+  }, []);
+
+  // A link can change the query parameter while this page stays mounted, so
+  // the selection follows the parameter instead of the value on first render.
+  useEffect(() => {
+    setProvider(providerParam && isProviderId(providerParam) ? providerParam : null);
+    resetChat();
+  }, [providerParam, resetChat]);
 
   const chooseProvider = (value: string) => {
     if (!isProviderId(value)) return;
@@ -174,8 +181,8 @@ export default function PlaygroundPage() {
                   ))}
                 </select>
                 {model.length > 0 && key.trim().length > 0 && (
-                  <span className={chipClass} aria-label={`Key ending ${keyPreview(key)}`}>
-                    Key ····{keyPreview(key)}
+                  <span className={chipClass} aria-label={`Masked key ${keyPreview(key)}`}>
+                    Key {keyPreview(key)}
                   </span>
                 )}
               </div>
@@ -257,7 +264,7 @@ export default function PlaygroundPage() {
                   <span className="rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-xs text-slate-700">Complete</span>
                   <span className="text-xs text-slate-500">{result.provider}</span>
                   <span className="text-xs text-slate-500">{result.model}</span>
-                  <span className={chipClass}>Key ····{keyPreview(key)}</span>
+                  <span className={chipClass}>Key {keyPreview(key)}</span>
                 </div>
               </>
             ) : (
