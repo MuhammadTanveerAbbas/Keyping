@@ -49,7 +49,6 @@
 
     --primary: 221 83% 53%;
     --primary-foreground: 0 0% 100%;
-    --primary-glow: 221 83% 53%;
     --primary-light: 221 83% 95%;
 
     --secondary: 210 40% 96%;
@@ -88,7 +87,7 @@
 /* ── Responsive base resets ── */
 html,
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
   width: 100%;
 }
 
@@ -128,8 +127,13 @@ video {
   h5,
   h6 {
     font-family: "Bricolage Grotesque", "Valley Sans", sans-serif;
-    font-weight: 700;
-    letter-spacing: -0.03em;
+    font-weight: 600;
+    letter-spacing: normal;
+  }
+
+  /* Dashboard chrome uses one icon weight at one size. */
+  .dashboard-shell svg.lucide {
+    stroke-width: 1.5;
   }
 
   code,
@@ -144,17 +148,10 @@ video {
 }
 
 @layer components {
-  /* ── Grid background ── */
+  /* Flat surface for the not-found page. The dot grid was removed. */
   .bg-grid-light {
     background-color: #ffffff;
-    background-image: radial-gradient(
-      rgba(37, 99, 235, 0.08) 1px,
-      transparent 1px
-    );
-    background-size: 32px 32px;
   }
-
-
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -166,12 +163,4 @@ video {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* ── Hide all scrollbars globally ── */
-* {
-  scrollbar-width: none;
-}
-*::-webkit-scrollbar {
-  display: none;
 }

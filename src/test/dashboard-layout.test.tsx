@@ -2,6 +2,7 @@ import { StrictMode, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { navSections } from "@/components/dashboard/nav";
 
 const signOut = vi.fn(async () => {});
 
@@ -82,6 +83,32 @@ async function renderLayout() {
     );
   });
 }
+
+describe("DashboardLayout navigation", () => {
+  it("orders the sidebar sections and uses sentence case labels", () => {
+    expect(navSections.map((s) => s.label)).toEqual(["Test", "Review", "Workspace"]);
+    expect(navSections[0]!.items.map((i) => i.label)).toEqual(["Tester", "Playground", "Benchmarks", "Bulk test"]);
+  });
+
+  it("uses a flat active row and sentence case section labels", async () => {
+    await renderLayout();
+
+    const nav = container.querySelector("aside nav");
+    expect(nav).not.toBeNull();
+
+    const active = nav?.querySelector('a[aria-current="page"]');
+    expect(active).not.toBeNull();
+    expect(active?.className).not.toContain("gradient");
+    expect(active?.className).not.toContain("shadow-[");
+
+    const labels = Array.from(nav?.querySelectorAll("p") ?? []);
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) {
+      expect(label.className).not.toContain("uppercase");
+      expect(label.className).not.toMatch(/tracking-(wide|wider|widest)/);
+    }
+  });
+});
 
 describe("DashboardLayout sign out", () => {
   // The sidebar is hidden below the large breakpoint, so the header has to

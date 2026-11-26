@@ -5,19 +5,19 @@ import { useId, type ReactNode } from "react";
 
 /** Shared form control styles - one source of truth for dashboard inputs */
 export const dashInput =
-  "h-10 rounded-xl border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-blue-500/20 focus-visible:border-blue-500 font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all";
+  "h-10 rounded-lg border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus-visible:border-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600/20 font-medium transition-colors";
 
 export const dashSelectTrigger =
-  "h-10 rounded-xl border border-slate-200 bg-white text-slate-900 font-medium shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 focus-visible:ring-2 focus-visible:ring-blue-500/20 focus-visible:border-blue-500 transition-all";
+  "h-10 rounded-lg border border-slate-200 bg-white text-slate-900 font-medium hover:border-slate-300 focus-visible:border-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600/20 transition-colors";
 
 export const dashSelectContent =
-  "bg-white border-slate-200 rounded-xl shadow-xl";
+  "bg-white border-slate-200 rounded-lg shadow-sm";
 
 export const dashPrimaryBtn =
-  "bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold rounded-xl border-0 shadow-sm transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2";
+  "bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-medium rounded-lg border-0 transition-colors focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2";
 
 export const dashGhostBtn =
-  "text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-xl font-medium transition-colors";
+  "text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg font-medium transition-colors";
 
 const widthMap = {
   sm: "max-w-3xl",
@@ -36,7 +36,7 @@ export function PageShell({
   className?: string;
 }) {
   return (
-    <div className={cn("mx-auto w-full space-y-5 sm:space-y-6", widthMap[width], className)}>
+    <div className={cn("mx-auto w-full space-y-4 sm:space-y-6", widthMap[width], className)}>
       {children}
     </div>
   );
@@ -54,11 +54,11 @@ export function PageHeader({
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
-        <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+        <h1 className="font-display text-2xl font-semibold text-slate-900 sm:text-3xl">
           {title}
         </h1>
         {description && (
-          <div className="mt-1.5 max-w-2xl text-sm font-medium leading-relaxed text-slate-600">
+          <div className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
             {description}
           </div>
         )}
@@ -92,20 +92,20 @@ export function Panel({
       aria-label={!title ? ariaLabel : undefined}
       aria-labelledby={title ? titleId : undefined}
       className={cn(
-        "overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition-shadow duration-200",
+        "overflow-hidden rounded-xl border border-slate-200 bg-white",
         className,
       )}
     >
       {(title || description) && (
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-4 py-4 sm:px-5">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-4 py-4 sm:px-5">
           <div className="min-w-0">
             {title && (
-              <h2 id={titleId} className="text-sm font-bold text-slate-900">
+              <h2 id={titleId} className="text-sm font-semibold text-slate-900">
                 {title}
               </h2>
             )}
             {description && (
-              <div className="mt-1 text-xs font-medium leading-relaxed text-slate-600">
+              <div className="mt-1 text-xs leading-relaxed text-slate-600">
                 {description}
               </div>
             )}
@@ -153,38 +153,31 @@ export function Stat({
 }) {
   const valueTone = {
     default: "text-slate-900",
-    success: "text-emerald-600",
-    danger: "text-red-600",
-    warning: "text-amber-600",
-  }[tone];
-
-  const iconTone = {
-    default: "bg-slate-100 text-slate-700",
-    success: "bg-emerald-50 text-emerald-600 border border-emerald-100",
-    danger: "bg-red-50 text-red-600 border border-red-100",
-    warning: "bg-amber-50 text-amber-600 border border-amber-100",
+    success: "text-emerald-700",
+    danger: "text-red-700",
+    warning: "text-amber-700",
   }[tone];
 
   return (
     <article
       aria-label={loading ? `${label}: loading` : `${label}: ${value}`}
       aria-busy={loading || undefined}
-      className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+      className="rounded-xl border border-slate-200 bg-white p-4 transition-colors duration-150 hover:border-slate-300"
     >
-      <div className="flex items-center gap-3.5">
+      <div className="flex items-center gap-3">
         {Icon && (
-          <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm transition-transform group-hover:scale-105", iconTone)} aria-hidden="true">
-            <Icon className="h-5 w-5" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600" aria-hidden="true">
+            <Icon className="h-4 w-4" />
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+          <p className="text-xs font-medium text-slate-500">{label}</p>
           {loading ? (
-            <span className="mt-1 block h-6 w-20 animate-pulse rounded bg-slate-100" aria-hidden="true" />
+            <span className="mt-2 block h-6 w-20 rounded bg-slate-100" aria-hidden="true" />
           ) : (
-            <p className={cn("truncate text-xl font-bold tracking-tight tabular-nums", valueTone)}>{value}</p>
+            <p className={cn("truncate text-xl font-semibold tabular-nums", valueTone)}>{value}</p>
           )}
-          {subValue && <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500">{subValue}</p>}
+          {subValue && <p className="mt-1 truncate text-xs text-slate-500">{subValue}</p>}
         </div>
       </div>
     </article>
@@ -203,12 +196,12 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center px-4 py-14 text-center" role="status">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 shadow-sm" aria-hidden="true">
-        <Icon className="h-5 w-5 text-slate-500" />
+    <div className="flex flex-col items-center justify-center px-4 py-12 text-center" role="status">
+      <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100" aria-hidden="true">
+        <Icon className="h-4 w-4 text-slate-500" />
       </div>
-      <p className="text-sm font-bold text-slate-800">{title}</p>
-      {description && <p className="mt-1 max-w-sm text-sm font-medium leading-relaxed text-slate-600">{description}</p>}
+      <p className="text-sm font-semibold text-slate-900">{title}</p>
+      {description && <p className="mt-2 max-w-sm text-sm leading-relaxed text-slate-600">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -224,10 +217,10 @@ export function Notice({
   className?: string;
 }) {
   const styles = {
-    info: "border-blue-200 bg-blue-50 text-blue-800",
-    warning: "border-amber-200 bg-amber-50 text-amber-800",
-    success: "border-emerald-200 bg-emerald-50 text-emerald-800",
-    danger: "border-red-200 bg-red-50 text-red-800",
+    info: "border-blue-200 bg-blue-50 text-blue-900",
+    warning: "border-amber-200 bg-amber-50 text-amber-900",
+    success: "border-emerald-200 bg-emerald-50 text-emerald-900",
+    danger: "border-red-200 bg-red-50 text-red-900",
   }[variant];
   const Icon = {
     info: Info,
@@ -238,7 +231,7 @@ export function Notice({
 
   return (
     <div
-      className={cn("flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium leading-relaxed", styles, className)}
+      className={cn("flex items-start gap-2 rounded-lg border px-4 py-3 text-sm leading-relaxed", styles, className)}
       role={variant === "danger" ? "alert" : "status"}
       aria-live="polite"
     >
@@ -258,19 +251,19 @@ export function ErrorState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center px-4 py-14 text-center" role="alert">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600" aria-hidden="true">
-        <TriangleAlert className="h-5 w-5" />
+    <div className="flex flex-col items-center justify-center px-4 py-12 text-center" role="alert">
+      <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-red-50 text-red-700" aria-hidden="true">
+        <TriangleAlert className="h-4 w-4" />
       </div>
-      <p className="text-sm font-bold text-slate-800">{title}</p>
-      {description && <p className="mt-1 max-w-sm text-sm font-medium leading-relaxed text-slate-600">{description}</p>}
+      <p className="text-sm font-semibold text-slate-900">{title}</p>
+      {description && <p className="mt-2 max-w-sm text-sm leading-relaxed text-slate-600">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
 
 export function SkeletonBlock({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cn("animate-pulse rounded-2xl bg-slate-100", className)} />;
+  return <div aria-hidden="true" className={cn("rounded-lg bg-slate-100", className)} />;
 }
 
 /** Copy text with a browser fallback for contexts where the Clipboard API is unavailable. */
