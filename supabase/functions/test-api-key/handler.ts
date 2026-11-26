@@ -768,75 +768,116 @@ async function dispatchModels(
   }
 }
 
+function aggregateUsage(usages: TokenUsage[]): TokenUsage {
+  const usage: TokenUsage = {};
+  for (
+    const field of ["promptTokens", "completionTokens", "totalTokens"] as const
+  ) {
+    let total = 0;
+    let seen = false;
+    for (const entry of usages) {
+      const value = entry[field];
+      if (value !== undefined) {
+        total += value;
+        seen = true;
+      }
+    }
+    if (seen) usage[field] = total;
+  }
+  return usage;
+}
+
 async function dispatchChat(
   corsHeaders: Record<string, string>,
   request: ChatRequest,
 ): Promise<Response> {
   logEvent("chat_request", { provider: request.provider });
-  let result: Awaited<ReturnType<typeof chatCompletion>>;
-  try {
-    result = await chatCompletion(
-      request.provider,
-      request.apiKey,
-      request.model,
-      request.messages,
-    );
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Chat request failed";
-    if (message.includes("Prompt exceeds")) {
+  const texts: string[] = [];
+  const usages: TokenUsage[] = [];
+  let latencyMs = 0;
+
+  for (const [index, message] of request.messages.entries()) {
+    if (message.role !== "user") continue;
+    // One provider call per user turn. Each call carries the conversation
+    // built so far, so a later turn can see every earlier turn.
+    const context = request.messages.slice(0, index + 1);
+    let result: Awaited<ReturnType<typeof chatCompletion>>;
+    try {
+      result = await chatCompletion(
+        request.provider,
+        request.apiKey,
+        request.model,
+        context,
+      );
+    } catch (error) {
+      const detail = error instanceof Error
+        ? error.message
+        : "Chat request failed";
+      if (detail.includes("Prompt exceeds")) {
+        return errorResponse(
+          corsHeaders,
+          400,
+          "PROMPT_TOO_LARGE",
+          detail,
+          false,
+          { provider: request.provider },
+        );
+      }
+      if (
+        detail.includes("model id is required") ||
+        detail.includes("Unknown model")
+      ) {
+        return errorResponse(
+          corsHeaders,
+          400,
+          "INVALID_MODEL",
+          detail,
+          false,
+          { provider: request.provider },
+        );
+      }
+      logEvent("chat_failed", { provider: request.provider, httpStatus: 502 });
       return errorResponse(
         corsHeaders,
-        400,
-        "PROMPT_TOO_LARGE",
-        message,
-        false,
+        502,
+        "PROVIDER_UNAVAILABLE",
+        "Chat provider is unavailable",
+        true,
         { provider: request.provider },
       );
     }
-    if (message.includes("model id is required") || message.includes("Unknown model")) {
+    if (result.error) {
+      const status = result.error.code === "RATE_LIMITED"
+        ? 429
+        : result.error.code === "INVALID_API_KEY" ||
+            result.error.code === "ACCESS_FORBIDDEN"
+        ? 401
+        : 502;
+      logEvent("chat_rejected", {
+        provider: request.provider,
+        httpStatus: status,
+      });
       return errorResponse(
         corsHeaders,
-        400,
-        "INVALID_MODEL",
-        message,
-        false,
-        { provider: request.provider },
+        status,
+        result.error.code,
+        result.error.message,
+        result.error.retryable,
+        { provider: request.provider, model: request.model },
       );
     }
-    logEvent("chat_failed", { provider: request.provider, httpStatus: 502 });
-    return errorResponse(
-      corsHeaders,
-      502,
-      "PROVIDER_UNAVAILABLE",
-      "Chat provider is unavailable",
-      true,
-      { provider: request.provider },
-    );
+    if (result.text) texts.push(result.text);
+    usages.push(result.usage);
+    latencyMs += result.latencyMs;
   }
-  if (result.error) {
-    const status = result.error.code === "RATE_LIMITED"
-      ? 429
-      : result.error.code === "INVALID_API_KEY" ||
-          result.error.code === "ACCESS_FORBIDDEN"
-      ? 401
-      : 502;
-    logEvent("chat_rejected", { provider: request.provider, httpStatus: status });
-    return errorResponse(
-      corsHeaders,
-      status,
-      result.error.code,
-      result.error.message,
-      result.error.retryable,
-      { provider: request.provider, model: request.model },
-    );
-  }
+
   const payload: ChatResponse = {
     operation: "chat",
     provider: request.provider,
     model: request.model,
-    text: result.text,
-    latencyMs: result.latencyMs,
-    usage: result.usage,
+    text: texts.join("\n"),
+    latencyMs,
+    usage: aggregateUsage(usages),
   };
   return jsonResponse(payload, 200, corsHeaders);
 }

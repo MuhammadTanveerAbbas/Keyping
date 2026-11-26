@@ -8,7 +8,12 @@ import { DEFAULT_ORIGIN } from "../_shared/origins.ts";
 // stay isolated.
 const STUB_USER_ID = "11111111-1111-4111-8111-111111111111";
 
-function stubAuthAndBudget(): () => void {
+type ProviderFetch = (
+  url: string,
+  init: RequestInit | undefined,
+) => Response;
+
+function stubAuthAndBudget(providerFetch?: ProviderFetch) {
   const originalFetch = globalThis.fetch;
   const originalEnvGet = Deno.env.get;
   const envValues: Record<string, string> = {
@@ -18,7 +23,12 @@ function stubAuthAndBudget(): () => void {
   };
   Deno.env.get = ((name: string) => envValues[name]) as typeof Deno.env.get;
 
-  globalThis.fetch = ((input: RequestInfo | URL): Promise<Response> => {
+  let budgetCalls = 0;
+
+  globalThis.fetch = ((
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<Response> => {
     const url = typeof input === "string"
       ? input
       : input instanceof URL
@@ -33,6 +43,7 @@ function stubAuthAndBudget(): () => void {
       );
     }
     if (url.includes("/rest/v1/rpc/consume_rate_limit")) {
+      budgetCalls += 1;
       return Promise.resolve(
         new Response("true", {
           status: 200,
@@ -40,13 +51,19 @@ function stubAuthAndBudget(): () => void {
         }),
       );
     }
+    if (providerFetch) {
+      return Promise.resolve(providerFetch(url, init));
+    }
     return Promise.reject(new Error(`Unexpected fetch to ${url}`));
   }) as typeof fetch;
 
-  return () => {
+  const restore = () => {
     globalThis.fetch = originalFetch;
     Deno.env.get = originalEnvGet;
   };
+  return Object.assign(restore, {
+    budgetCalls: () => budgetCalls,
+  });
 }
 
 // Regression test. The origin the app is actually served from was missing from
@@ -128,5 +145,81 @@ Deno.test("benchmark rejects more than four pairs before any provider call", asy
     assertEquals((await response.json()).errorDetails.code, "TOO_MANY_PAIRS");
   } finally {
     restore();
+  }
+});
+
+Deno.test("chat makes one provider call per user message and aggregates results", async () => {
+  const contextSizes: number[] = [];
+  let chatCalls = 0;
+  const originalNow = Date.now;
+  let now = 1000;
+  Date.now = () => now;
+
+  const restore = stubAuthAndBudget((url, init) => {
+    const headers = { "content-type": "application/json" };
+    // chatCompletion validates the model against the provider catalog first.
+    if (url.includes("/models")) {
+      return new Response(
+        JSON.stringify({ data: [{ id: "gpt-test" }] }),
+        { status: 200, headers },
+      );
+    }
+    const body = JSON.parse(String(init?.body ?? "{}")) as {
+      messages?: unknown[];
+    };
+    chatCalls += 1;
+    contextSizes.push(body.messages?.length ?? 0);
+    // Controlled clock: first turn takes 50ms, second takes 75ms.
+    now += chatCalls === 1 ? 50 : 75;
+    return new Response(
+      JSON.stringify({
+        choices: [{ message: { content: `reply-${chatCalls}` } }],
+        usage: {
+          prompt_tokens: chatCalls * 10,
+          completion_tokens: chatCalls * 5,
+          total_tokens: chatCalls * 15,
+        },
+      }),
+      { status: 200, headers },
+    );
+  });
+
+  try {
+    const response = await handleTestApiKey(
+      new Request("https://function.example", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer valid.test.token",
+        },
+        body: JSON.stringify({
+          operation: "chat",
+          provider: "openai",
+          apiKey: "sk-test-key",
+          model: "gpt-test",
+          messages: [
+            { role: "user", content: "first" },
+            { role: "user", content: "second" },
+          ],
+        }),
+      }),
+    );
+
+    assertEquals(response.status, 200);
+    const payload = await response.json();
+    assertEquals(payload.operation, "chat");
+    assertEquals(payload.text, "reply-1\nreply-2");
+    assertEquals(payload.latencyMs, 125);
+    assertEquals(payload.usage, {
+      promptTokens: 30,
+      completionTokens: 15,
+      totalTokens: 45,
+    });
+    assertEquals(chatCalls, 2);
+    assertEquals(restore.budgetCalls(), 2);
+    assertEquals(contextSizes, [1, 2]);
+  } finally {
+    restore();
+    Date.now = originalNow;
   }
 });
