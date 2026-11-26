@@ -21,3 +21,25 @@ Deno.test("chatCompletion rejects an oversized prompt before fetch", async () =>
   ]));
   assertEquals(called, false);
 });
+
+Deno.test("chatCompletion encodes a crafted model string in the request URL", async () => {
+  const seen: string[] = [];
+  const crafted = "../evil?x#frag";
+  globalThis.fetch = ((input: string | URL | Request) => {
+    const url = String(input);
+    seen.push(url);
+    const body = url.includes(":generateContent")
+      ? { candidates: [{ content: { parts: [{ text: "ok" }] } }] }
+      : { models: [{ name: `models/${crafted}` }] };
+    return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+  }) as typeof fetch;
+  const result = await chatCompletion("gemini", "sk-test", crafted, [
+    { role: "user", content: "hi" },
+  ]);
+  assertEquals(seen.length, 2);
+  assertEquals(
+    seen[1],
+    "https://generativelanguage.googleapis.com/v1beta/models/..%2Fevil%3Fx%23frag:generateContent",
+  );
+  assertEquals(result.text, "ok");
+});

@@ -58,7 +58,7 @@ const CHAT_ENDPOINTS: Partial<Record<ProviderId, ChatEndpoint>> = {
   },
   gemini: {
     modelsUrl: "https://generativelanguage.googleapis.com/v1beta/models",
-    chatUrl: (model) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    chatUrl: (model) => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     headers: (apiKey) => ({
       "x-goog-api-key": apiKey,
       "Content-Type": "application/json",
@@ -305,6 +305,11 @@ export async function chatCompletion(
   const promptBytes = promptByteLength(messages);
   if (promptBytes > MAX_PROMPT_BYTES) {
     throw new Error("Prompt exceeds the maximum allowed size");
+  }
+
+  const { models } = await listModels(provider, apiKey);
+  if (!models.includes(model)) {
+    throw new Error("Unknown model");
   }
 
   const startedAt = Date.now();
