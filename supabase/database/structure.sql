@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS public.runs (
   operation      TEXT        NOT NULL,
   provider       TEXT        NOT NULL,
   model          TEXT,
-  key_previews  TEXT[]      NOT NULL,
+  key_previews VARCHAR(4)[] NOT NULL,
   prompt         TEXT,
   result         JSONB       NOT NULL,
   success_rate   DOUBLE PRECISION,

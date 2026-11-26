@@ -290,8 +290,8 @@ erDiagram
         text operation "chat or benchmark"
         text provider
         text model
-        text key_previews "masked, 1 to 4 chars"
-        text prompt "1 to 32768 chars"
+        varchar(4)[] key_previews "1 to 4 masked refs"
+        text prompt "nullable, max 32768 chars"
         jsonb result
         double precision success_rate "0 to 1"
         integer latency_ms
@@ -373,7 +373,7 @@ no hook writes state after unmount.
 flowchart TB
     subgraph fresh["Fresh project, or supabase db reset"]
         CFG["supabase/config.toml<br/>db.migrations.schema_paths"] --> ST["database/structure.sql<br/>extensions, schemas, tables,<br/>constraints, indexes, triggers"]
-        ST --> SE["database/security.sql<br/>RLS, 24 policies,<br/>11 functions, grants"]
+        ST --> SE["database/security.sql<br/>RLS, 33 policies,<br/>11 functions, grants"]
     end
 
     subgraph existing["Existing database, once"]
