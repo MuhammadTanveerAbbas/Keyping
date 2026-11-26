@@ -11,6 +11,10 @@ export const pageMeta: Record<string, { title: string; description?: string }> =
     title: "Playground",
     description: "Chat with a provider model and review latency and token use.",
   },
+  "/dashboard/benchmarks": {
+    title: "Benchmarks",
+    description: "Compare latency, success rate and token use across provider models.",
+  },
   "/dashboard/analytics": {
     title: "Analytics",
     description: "Explore validation trends, uptime, latency, and provider health.",
