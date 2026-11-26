@@ -1,20 +1,41 @@
 import {
   type ApiErrorCode,
+  type BenchmarkPair,
+  type BenchmarkPairResult,
+  type BenchmarkRequest,
+  type BenchmarkResponse,
+  type ChatMessage,
+  type ChatRequest,
+  type ChatResponse,
   calculateHealthScore,
+  MAX_BENCHMARK_PAIRS,
+  MAX_CHAT_MESSAGES,
+  type ModelListRequest,
+  type ModelListResponse,
+  normalizeOperation,
+  type Operation,
   type StructuredApiError,
   type TestApiKeyErrorResponse,
   type TestApiKeyResponse,
+  type TokenUsage,
   type ValidationResult,
+  type ValidationStatus,
 } from "../_shared/api-contract.ts";
 import {
   getProviderCapability,
   getSupabaseProjectRef,
+  isChatProvider,
   normalizeProviderId,
   type ProviderCapability,
   type ProviderId,
   VALIDATION_CHECKS,
   type ValidationCheck,
 } from "../_shared/provider-contract.ts";
+import {
+  chatCompletion,
+  listModels,
+  MAX_PROMPT_BYTES,
+} from "../_shared/provider-runtime.ts";
 import {
   buildCustomAuthHeader,
   CUSTOM_METHODS,
@@ -72,6 +93,55 @@ class UnsupportedCheckError extends Error {
     super(message);
     this.name = "UnsupportedCheckError";
   }
+}
+
+// Shape errors from the new operations carry the structured code the client
+// needs. They never hold a key, prompt, or provider response.
+class OperationValidationError extends Error {
+  constructor(readonly code: ApiErrorCode, message: string) {
+    super(message);
+    this.name = "OperationValidationError";
+  }
+}
+
+// One budget unit for a single call, one per chat message, and one per
+// benchmark pair. The caps match the contract constants so a caller cannot buy
+// more provider work than the limits allow.
+export function budgetCost(body: Record<string, unknown>): number {
+  const operation = normalizeOperation(body.operation);
+  if (operation === "chat") {
+    const count = Array.isArray(body.messages) ? body.messages.length : 0;
+    if (count > MAX_CHAT_MESSAGES) {
+      throw new OperationValidationError(
+        "INVALID_REQUEST",
+        `chat accepts at most ${MAX_CHAT_MESSAGES} messages`,
+      );
+    }
+    if (count < 1) {
+      throw new OperationValidationError(
+        "INVALID_REQUEST",
+        "chat requires at least one message",
+      );
+    }
+    return count;
+  }
+  if (operation === "benchmark") {
+    const count = Array.isArray(body.pairs) ? body.pairs.length : 0;
+    if (count > MAX_BENCHMARK_PAIRS) {
+      throw new OperationValidationError(
+        "TOO_MANY_PAIRS",
+        `benchmark accepts at most ${MAX_BENCHMARK_PAIRS} pairs`,
+      );
+    }
+    if (count < 1) {
+      throw new OperationValidationError(
+        "INVALID_REQUEST",
+        "benchmark requires at least one pair",
+      );
+    }
+    return count;
+  }
+  return 1;
 }
 
 function getCorsHeaders(origin: string | null): Record<string, string> {
@@ -490,6 +560,334 @@ async function handleCustomRequest(
   return await fetchPinnedCustomEndpoint(endpoint, addresses, headers, { method, body });
 }
 
+// Chat operations are limited to providers with an LLM style endpoint. Every
+// other provider gets a clear unsupported answer rather than an empty result.
+function normalizeChatProvider(value: unknown): ProviderId {
+  if (typeof value !== "string" || value.length > 64) {
+    throw new OperationValidationError("INVALID_PROVIDER", "Provider is required");
+  }
+  const provider = normalizeProviderId(value);
+  if (!provider || !isChatProvider(provider)) {
+    throw new OperationValidationError(
+      "CHAT_UNSUPPORTED",
+      "This provider does not support chat",
+    );
+  }
+  return provider;
+}
+
+function normalizeOperationKey(value: unknown): string {
+  try {
+    return normalizeApiKey(value);
+  } catch (error) {
+    throw new OperationValidationError(
+      "INVALID_REQUEST",
+      error instanceof Error ? error.message : "API key is required",
+    );
+  }
+}
+
+function normalizeModel(value: unknown): string {
+  if (typeof value !== "string" || !value.trim() || value.length > 256) {
+    throw new OperationValidationError("INVALID_MODEL", "A model id is required");
+  }
+  return value.trim();
+}
+
+function normalizeMessages(value: unknown): ChatMessage[] {
+  if (
+    !Array.isArray(value) || value.length < 1 || value.length > MAX_CHAT_MESSAGES
+  ) {
+    throw new OperationValidationError(
+      "INVALID_REQUEST",
+      `messages must contain between 1 and ${MAX_CHAT_MESSAGES} entries`,
+    );
+  }
+  const messages: ChatMessage[] = [];
+  let bytes = 0;
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      throw new OperationValidationError(
+        "INVALID_REQUEST",
+        "Each message must be an object",
+      );
+    }
+    const message = entry as Record<string, unknown>;
+    if (message.role !== "user" && message.role !== "assistant") {
+      throw new OperationValidationError(
+        "INVALID_REQUEST",
+        "Each message role must be user or assistant",
+      );
+    }
+    if (typeof message.content !== "string") {
+      throw new OperationValidationError(
+        "INVALID_REQUEST",
+        "Each message content must be text",
+      );
+    }
+    bytes += new TextEncoder().encode(message.content).byteLength;
+    messages.push({ role: message.role, content: message.content });
+  }
+  if (bytes > MAX_PROMPT_BYTES) {
+    throw new OperationValidationError(
+      "PROMPT_TOO_LARGE",
+      "Prompt exceeds the maximum allowed size",
+    );
+  }
+  return messages;
+}
+
+function maskKey(key: string): string {
+  return `****${key.slice(-4)}`;
+}
+
+function normalizePairs(value: unknown): BenchmarkPair[] {
+  if (
+    !Array.isArray(value) || value.length < 1 || value.length > MAX_BENCHMARK_PAIRS
+  ) {
+    throw new OperationValidationError(
+      "TOO_MANY_PAIRS",
+      `benchmark accepts between 1 and ${MAX_BENCHMARK_PAIRS} pairs`,
+    );
+  }
+  return value.map((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      throw new OperationValidationError(
+        "INVALID_REQUEST",
+        "Each pair must be an object",
+      );
+    }
+    const pair = entry as Record<string, unknown>;
+    const key = normalizeOperationKey(pair.key);
+    return {
+      provider: normalizeChatProvider(pair.provider),
+      model: normalizeModel(pair.model),
+      key,
+      keyPreview: maskKey(key),
+    };
+  });
+}
+
+function normalizePrompt(value: unknown): string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new OperationValidationError("INVALID_REQUEST", "A prompt is required");
+  }
+  if (new TextEncoder().encode(value).byteLength > MAX_PROMPT_BYTES) {
+    throw new OperationValidationError(
+      "PROMPT_TOO_LARGE",
+      "Prompt exceeds the maximum allowed size",
+    );
+  }
+  return value;
+}
+
+type NormalizedOperation =
+  | { operation: "models"; request: ModelListRequest }
+  | { operation: "chat"; request: ChatRequest }
+  | { operation: "benchmark"; request: BenchmarkRequest };
+
+function normalizeOperationRequest(
+  body: Record<string, unknown>,
+  operation: Operation,
+): NormalizedOperation | null {
+  if (operation === "validate") return null;
+  if (operation === "models") {
+    return {
+      operation: "models",
+      request: {
+        operation: "models",
+        provider: normalizeChatProvider(body.provider),
+        apiKey: normalizeOperationKey(body.apiKey),
+      },
+    };
+  }
+  if (operation === "chat") {
+    return {
+      operation: "chat",
+      request: {
+        operation: "chat",
+        provider: normalizeChatProvider(body.provider),
+        apiKey: normalizeOperationKey(body.apiKey),
+        model: normalizeModel(body.model),
+        messages: normalizeMessages(body.messages),
+      },
+    };
+  }
+  return {
+    operation: "benchmark",
+    request: {
+      operation: "benchmark",
+      pairs: normalizePairs(body.pairs),
+      prompt: normalizePrompt(body.prompt),
+    },
+  };
+}
+
+function operationErrorResponse(
+  corsHeaders: Record<string, string>,
+  error: unknown,
+): Response {
+  if (error instanceof OperationValidationError) {
+    return errorResponse(corsHeaders, 400, error.code, error.message);
+  }
+  return errorResponse(
+    corsHeaders,
+    400,
+    "INVALID_REQUEST",
+    error instanceof Error ? error.message : "Invalid request",
+  );
+}
+
+async function dispatchModels(
+  corsHeaders: Record<string, string>,
+  request: ModelListRequest,
+): Promise<Response> {
+  logEvent("models_request", { provider: request.provider });
+  try {
+    const { models, rateLimit } = await listModels(
+      request.provider,
+      request.apiKey,
+    );
+    const payload: ModelListResponse = {
+      operation: "models",
+      provider: request.provider,
+      models,
+    };
+    if (rateLimit) payload.rateLimit = rateLimit;
+    return jsonResponse(payload, 200, corsHeaders);
+  } catch {
+    logEvent("models_failed", { provider: request.provider, httpStatus: 502 });
+    return errorResponse(
+      corsHeaders,
+      502,
+      "MODEL_LIST_UNAVAILABLE",
+      "Provider model list is unavailable",
+      true,
+      { provider: request.provider },
+    );
+  }
+}
+
+async function dispatchChat(
+  corsHeaders: Record<string, string>,
+  request: ChatRequest,
+): Promise<Response> {
+  logEvent("chat_request", { provider: request.provider });
+  let result: Awaited<ReturnType<typeof chatCompletion>>;
+  try {
+    result = await chatCompletion(
+      request.provider,
+      request.apiKey,
+      request.model,
+      request.messages,
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Chat request failed";
+    if (message.includes("Prompt exceeds")) {
+      return errorResponse(
+        corsHeaders,
+        400,
+        "PROMPT_TOO_LARGE",
+        message,
+        false,
+        { provider: request.provider },
+      );
+    }
+    if (message.includes("model id is required") || message.includes("Unknown model")) {
+      return errorResponse(
+        corsHeaders,
+        400,
+        "INVALID_MODEL",
+        message,
+        false,
+        { provider: request.provider },
+      );
+    }
+    logEvent("chat_failed", { provider: request.provider, httpStatus: 502 });
+    return errorResponse(
+      corsHeaders,
+      502,
+      "PROVIDER_UNAVAILABLE",
+      "Chat provider is unavailable",
+      true,
+      { provider: request.provider },
+    );
+  }
+  if (result.error) {
+    const status = result.error.code === "RATE_LIMITED"
+      ? 429
+      : result.error.code === "INVALID_API_KEY" ||
+          result.error.code === "ACCESS_FORBIDDEN"
+      ? 401
+      : 502;
+    logEvent("chat_rejected", { provider: request.provider, httpStatus: status });
+    return errorResponse(
+      corsHeaders,
+      status,
+      result.error.code,
+      result.error.message,
+      result.error.retryable,
+      { provider: request.provider, model: request.model },
+    );
+  }
+  const payload: ChatResponse = {
+    operation: "chat",
+    provider: request.provider,
+    model: request.model,
+    text: result.text,
+    latencyMs: result.latencyMs,
+    usage: result.usage,
+  };
+  return jsonResponse(payload, 200, corsHeaders);
+}
+
+async function dispatchBenchmark(
+  corsHeaders: Record<string, string>,
+  request: BenchmarkRequest,
+): Promise<Response> {
+  const results: BenchmarkPairResult[] = [];
+  for (const pair of request.pairs) {
+    let status: ValidationStatus;
+    let usage: TokenUsage = {};
+    let latencyMs = 0;
+    try {
+      const outcome = await chatCompletion(
+        pair.provider,
+        pair.key,
+        pair.model,
+        [{ role: "user", content: request.prompt }],
+      );
+      latencyMs = outcome.latencyMs;
+      usage = outcome.usage;
+      status = outcome.error
+        ? outcome.error.retryable ? "limited" : "invalid"
+        : "valid";
+      logEvent("benchmark_pair", {
+        provider: pair.provider,
+        httpStatus: status === "valid" ? 200 : 502,
+      });
+    } catch {
+      status = "limited";
+      logEvent("benchmark_pair_failed", { provider: pair.provider, httpStatus: 502 });
+    }
+    results.push({
+      provider: pair.provider,
+      model: pair.model,
+      keyPreview: pair.keyPreview,
+      status,
+      usage,
+      latencyMs,
+    });
+  }
+  const valid = results.filter((result) => result.status === "valid").length;
+  const payload: BenchmarkResponse = {
+    operation: "benchmark",
+    results,
+    successRate: results.length === 0 ? 0 : valid / results.length,
+  };
+  return jsonResponse(payload, 200, corsHeaders);
+}
+
 export async function handleTestApiKey(request: Request): Promise<Response> {
   const corsHeaders = getCorsHeaders(request.headers.get("origin"));
 
@@ -516,18 +914,6 @@ export async function handleTestApiKey(request: Request): Promise<Response> {
     );
   }
 
-  // Charged before the body is read and before any provider call, so an
-  // authenticated caller cannot reach a provider without paying for it.
-  if (!await consumeRequestBudget(callerId)) {
-    return errorResponse(
-      corsHeaders,
-      429,
-      "RATE_LIMITED",
-      "Too many validation requests. Wait a moment and try again.",
-      true,
-    );
-  }
-
   let body: Record<string, unknown>;
   try {
     body = await readRequestJson(request);
@@ -536,6 +922,46 @@ export async function handleTestApiKey(request: Request): Promise<Response> {
       ? error.message
       : "Invalid request body";
     return errorResponse(corsHeaders, 400, "INVALID_REQUEST", message);
+  }
+
+  let operation: Operation;
+  try {
+    operation = normalizeOperation(body.operation);
+  } catch (error) {
+    return operationErrorResponse(corsHeaders, error);
+  }
+
+  let normalized: NormalizedOperation | null;
+  let cost: number;
+  try {
+    normalized = normalizeOperationRequest(body, operation);
+    cost = budgetCost(body);
+  } catch (error) {
+    return operationErrorResponse(corsHeaders, error);
+  }
+
+  // Charged once per provider call and before any provider call, so an
+  // authenticated caller cannot reach a provider without paying for it.
+  for (let unit = 0; unit < cost; unit++) {
+    if (!await consumeRequestBudget(callerId)) {
+      return errorResponse(
+        corsHeaders,
+        429,
+        "RATE_LIMITED",
+        "Too many validation requests. Wait a moment and try again.",
+        true,
+      );
+    }
+  }
+
+  if (normalized) {
+    if (normalized.operation === "models") {
+      return dispatchModels(corsHeaders, normalized.request);
+    }
+    if (normalized.operation === "chat") {
+      return dispatchChat(corsHeaders, normalized.request);
+    }
+    return dispatchBenchmark(corsHeaders, normalized.request);
   }
 
   if (typeof body.provider !== "string" || body.provider.length > 64) {
