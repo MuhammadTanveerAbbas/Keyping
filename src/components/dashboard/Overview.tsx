@@ -280,7 +280,7 @@ function AlertsPreview() {
 function QuickActions() {
   const actions = [
     { label: "Request lab", description: "Inspect a custom response", to: "/dashboard#request-lab", icon: Terminal },
-    { label: "Bulk test", description: "Check up to 10 keys", to: "/dashboard/bulk", icon: Zap },
+    { label: "Bulk test", description: "Check up to 50 keys", to: "/dashboard/bulk", icon: Zap },
     { label: "Analytics", description: "Explore trends and uptime", to: "/dashboard/analytics", icon: BarChart3 },
     { label: "Team workspace", description: "Collaborate on results", to: "/dashboard/team", icon: Users },
   ];

@@ -1029,7 +1029,7 @@ function AnalyticsSection() {
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Bulk testing</h3>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Add up to 10 provider and key pairs, test them concurrently, compare status and health at a glance, then export the current report as a PDF.
+                  Add up to 50 provider and key pairs, test them concurrently, compare status and health at a glance, then export the current report as a PDF.
                 </p>
               </div>
             </div>
@@ -1448,7 +1448,7 @@ const Landing = () => {
                 Run the next check with context.
               </h2>
               <p className="mx-auto mt-4 max-w-2xl text-pretty text-base leading-7 text-slate-600 sm:text-lg">
-                Sign in to validate one key, compare up to 10 keys, and keep only the result details you choose to save.
+                Sign in to validate one key, compare up to 50 keys, and keep only the result details you choose to save.
               </p>
               <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <button
