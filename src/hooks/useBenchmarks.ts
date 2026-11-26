@@ -89,16 +89,19 @@ export function useBenchmarks() {
       return null;
     }
 
+    // The run owns this count. A pair removed while the request is in flight
+    // must not make a genuine partial result look complete.
+    const expectedPairs = pairsRef.current.length;
     setResult(null);
     setError(null);
     setLoading(true);
     try {
       const response = await invokeBenchmark(request);
-      const missing = pairsRef.current.length - response.results.length;
+      const missing = expectedPairs - response.results.length;
       if (missing > 0) {
         setResult(null);
         setError(
-          `The run returned ${response.results.length} of ${pairsRef.current.length} results. ` +
+          `The run returned ${response.results.length} of ${expectedPairs} results. ` +
           `${missing} result${missing === 1 ? "" : "s"} missing.`,
         );
         return null;

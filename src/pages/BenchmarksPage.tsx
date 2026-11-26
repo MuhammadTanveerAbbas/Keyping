@@ -132,8 +132,9 @@ export default function BenchmarksPage() {
                 <button
                   type="button"
                   onClick={() => removePair(index)}
+                  disabled={loading}
                   aria-label={`Remove ${entry.model}`}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition-colors duration-150 hover:bg-slate-50 focus-visible:border-blue-600 focus-visible:outline-none"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 text-slate-500 transition-colors duration-150 hover:bg-slate-50 focus-visible:border-blue-600 focus-visible:outline-none disabled:cursor-not-allowed disabled:text-slate-400"
                 >
                   <Trash2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 </button>

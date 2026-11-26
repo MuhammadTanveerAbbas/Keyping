@@ -129,4 +129,72 @@ describe("benchmark requests", () => {
     expect(invokeBenchmark).toHaveBeenCalledTimes(1);
     harness.unmount();
   });
+
+  it("rebuilds a caller supplied full key preview as a masked preview", () => {
+    const fullKey = "sk-live-secret-9xyz";
+    const harness = mountHook();
+    act(() => {
+      expect(
+        harness.current.addPair({
+          provider: "openai",
+          model: "gpt-4o-mini",
+          key: fullKey,
+          keyPreview: fullKey,
+        }),
+      ).toBe(true);
+    });
+
+    const stored = harness.current.pairs[0];
+    expect(stored?.keyPreview).toBe("····9xyz");
+    expect(stored?.keyPreview).not.toContain(fullKey);
+    expect(stored?.key).toBe(fullKey);
+    harness.unmount();
+  });
+
+  it("keeps the missing count when a pair is removed mid run", async () => {
+    const second: BenchmarkPair = {
+      provider: "groq",
+      model: "llama-3.1-8b",
+      key: "gsk-test-wxyz",
+      keyPreview: "····wxyz",
+    };
+    let resolveResponse!: (value: BenchmarkResponse) => void;
+    invokeBenchmark.mockImplementationOnce(
+      () => new Promise<BenchmarkResponse>((done) => { resolveResponse = done; }),
+    );
+    const harness = mountHook();
+    act(() => {
+      expect(harness.current.addPair(pair)).toBe(true);
+      expect(harness.current.addPair(second)).toBe(true);
+    });
+
+    let pending!: Promise<BenchmarkResponse | null>;
+    await act(async () => {
+      pending = harness.current.run("hi");
+    });
+    act(() => {
+      harness.current.removePair(1);
+    });
+    await act(async () => {
+      resolveResponse({
+        operation: "benchmark",
+        results: [
+          {
+            provider: "openai",
+            model: "gpt-4o-mini",
+            keyPreview: "····abcd",
+            status: "valid",
+            usage: {},
+            latencyMs: 120,
+          },
+        ],
+        successRate: 1,
+      });
+      await pending;
+    });
+
+    expect(harness.current.error).toContain("1");
+    expect(harness.current.result).toBeNull();
+    harness.unmount();
+  });
 });
