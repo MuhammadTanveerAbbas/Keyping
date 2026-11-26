@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { format, isValid } from "date-fns";
 import {
   AlertTriangle,
+  ArrowUpRight,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -18,6 +19,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { HealthScoreRing } from "@/components/HealthScoreRing";
 import { ProviderIconBadge } from "@/components/ProviderIcon";
@@ -57,6 +59,22 @@ import { notifyDataChanged } from "@/lib/data-events";
 function formatTestDate(value: string, pattern: string) {
   const date = new Date(value);
   return isValid(date) ? format(date, pattern) : "Unknown date";
+}
+
+/**
+ * Sends the user to the playground with the provider preselected. No key is
+ * carried in the URL, page state, session storage or local storage. The user
+ * pastes the key again on the destination page.
+ */
+function OpenInPlaygroundLink({ provider }: { provider: string }) {
+  return (
+    <Button asChild type="button" variant="ghost" size="sm" className="h-9 gap-1.5 text-xs text-blue-700 hover:bg-blue-50 hover:text-blue-800">
+      <Link to={`/dashboard/playground?provider=${encodeURIComponent(provider)}`}>
+        <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+        Open in playground
+      </Link>
+    </Button>
+  );
 }
 
 function statusIcon(status: string) {
@@ -320,6 +338,7 @@ export default function HistoryPage() {
                       <Button type="button" variant="ghost" size="icon" className="h-9 w-9" onClick={() => void copyPreview(test.key_preview)} aria-label="Copy key preview">
                         <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                       </Button>
+                      {test.status === "valid" && <OpenInPlaygroundLink provider={test.provider} />}
                       <Button type="button" variant="ghost" size="icon" className="h-9 w-9 text-slate-400 hover:bg-red-50 hover:text-red-600" onClick={() => setPendingDelete(test.id)} aria-label="Delete saved result">
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </Button>
@@ -413,6 +432,7 @@ export default function HistoryPage() {
                             <Button type="button" variant="ghost" size="sm" className="h-9 gap-1.5 text-xs text-slate-600 hover:bg-blue-50 hover:text-blue-700" onClick={() => void copyPreview(test.key_preview)}>
                               <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Copy preview
                             </Button>
+                            {test.status === "valid" && <OpenInPlaygroundLink provider={test.provider} />}
                             <Button type="button" variant="ghost" size="sm" className="h-9 gap-1.5 text-xs text-slate-600 hover:bg-slate-100 hover:text-slate-900" onClick={() => toggleReveal(test.id)}>
                               {revealedKeys.has(test.id) ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
                               {revealedKeys.has(test.id) ? "Hide preview" : "Reveal preview"}

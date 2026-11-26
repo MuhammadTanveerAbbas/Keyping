@@ -15,6 +15,10 @@ export const pageMeta: Record<string, { title: string; description?: string }> =
     title: "Benchmarks",
     description: "Compare latency, success rate and token use across provider models.",
   },
+  "/dashboard/reports": {
+    title: "Run reports",
+    description: "Review saved chats and benchmarks with masked key references and CSV export.",
+  },
   "/dashboard/analytics": {
     title: "Analytics",
     description: "Explore validation trends, uptime, latency, and provider health.",
