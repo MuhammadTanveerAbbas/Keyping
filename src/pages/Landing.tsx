@@ -1244,15 +1244,6 @@ const Landing = () => {
           className="sticky top-0 z-50 bg-transparent px-3 sm:px-6"
           aria-label="Main navigation"
         >
-          {/* Same texture across the whole strip, so the empty areas beside
-              the pill show it too. It fades with the pill on scroll. */}
-          <Dither
-            pattern="clouds"
-            colors={["hsl(var(--primary-light))", "hsl(var(--primary))"]}
-            intensity={0.75}
-            dotSize={1}
-            className={cn("transition-opacity duration-500", scrolled ? "opacity-0" : "opacity-100")}
-          />
           <div className="relative mx-auto max-w-6xl">
             <motion.div
               style={{
@@ -1332,10 +1323,12 @@ const Landing = () => {
         </motion.header>
 
         <main className="relative z-10">
-          <section className="relative overflow-hidden px-4 pb-24 pt-16 sm:px-6 sm:pb-28 sm:pt-20 lg:pb-32 lg:pt-24">
-            {/* Themed dither texture behind the hero copy. The light blue
-                ramp comes from the same CSS variables as the rest of the
-                UI, so the background stays in the project palette. */}
+          <section className="relative px-4 pb-24 pt-16 sm:px-6 sm:pb-28 sm:pt-20 lg:pb-32 lg:pt-24">
+            {/* One field runs from the top of the page through the hero, so
+                the transparent header and the hero share the same texture.
+                Two separate fields met at the header edge and read as a cut.
+                The 70px lift covers the header at its tallest, before the
+                scroll spring compacts it. */}
             <Dither
               pattern="clouds"
               colors={["hsl(var(--background))", "hsl(var(--primary-light))", "hsl(var(--primary))"]}
@@ -1343,6 +1336,7 @@ const Landing = () => {
               dotSize={1}
               speed={0.7}
               interactive={!smallScreen}
+              className="-top-[70px] bottom-0 left-0 right-0"
             />
 
             <motion.div
