@@ -67,13 +67,14 @@ export default function DashboardLayout() {
     };
   }, [user]);
 
+  const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+
   const openCommandPalette = () => {
-    const useMeta = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
     document.dispatchEvent(
       new KeyboardEvent("keydown", {
         key: "k",
-        metaKey: useMeta,
-        ctrlKey: !useMeta,
+        metaKey: isMac,
+        ctrlKey: !isMac,
         bubbles: true,
       }),
     );
@@ -101,11 +102,13 @@ export default function DashboardLayout() {
 
   const rowClass = (isActive: boolean) =>
     cn(
-      "flex h-9 items-center rounded-lg border border-transparent px-2 text-sm font-medium text-slate-600",
-      "transition-colors duration-150 hover:bg-slate-50 hover:text-slate-900",
+      "group relative flex h-10 items-center rounded-xl text-sm font-medium",
+      "transition-colors duration-150",
       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2",
-      sidebarOpen ? "gap-2" : "justify-center",
-      isActive && "border-slate-200 bg-slate-100 text-slate-900",
+      sidebarOpen ? "gap-3 px-3" : "justify-center",
+      isActive
+        ? "bg-blue-50 text-blue-700 ring-1 ring-inset ring-blue-100"
+        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
     );
 
   const sidebarContent = (
@@ -117,7 +120,7 @@ export default function DashboardLayout() {
           aria-label="KeyPing tester home"
         >
           <KeyPingLogo size={24} />
-          {sidebarOpen && <span className="ml-2 font-display text-base font-semibold text-slate-900">KeyPing</span>}
+          {sidebarOpen && <span className="ml-2 font-display text-base font-semibold tracking-tight text-slate-900">KeyPing</span>}
         </NavLink>
       </div>
 
@@ -125,9 +128,9 @@ export default function DashboardLayout() {
         {navSections.map((section, si) => (
           <div key={section.label} className={cn(si > 0 && "mt-6")}>
             {sidebarOpen ? (
-              <p className="mb-2 px-2 text-xs font-medium text-slate-500">{section.label}</p>
+              <p className="mb-2 px-3 text-xs font-semibold text-slate-400">{section.label}</p>
             ) : si > 0 ? (
-              <div className="mx-2 mb-3 h-px bg-slate-200" />
+              <div className="mx-3 mb-3 h-px bg-slate-200" />
             ) : null}
             <div className="space-y-1">
               {section.items.map(({ to, icon: Icon, label, end }) => (
@@ -138,8 +141,18 @@ export default function DashboardLayout() {
                   title={label}
                   className={({ isActive }) => rowClass(isActive)}
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {sidebarOpen && <span className="truncate">{label}</span>}
+                  {({ isActive }) => (
+                    <>
+                      <Icon
+                        className={cn(
+                          "h-[18px] w-[18px] shrink-0",
+                          isActive ? "text-blue-600" : "text-slate-400 group-hover:text-slate-700",
+                        )}
+                        aria-hidden="true"
+                      />
+                      {sidebarOpen && <span className="truncate">{label}</span>}
+                    </>
+                  )}
                 </NavLink>
               ))}
             </div>
@@ -147,29 +160,49 @@ export default function DashboardLayout() {
         ))}
       </nav>
 
-      <div className="shrink-0 border-t border-slate-200 px-3 py-2">
-        <NavLink
-          to="/dashboard/settings"
-          title="Settings"
-          className={({ isActive }) => rowClass(isActive)}
-        >
-          <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {sidebarOpen && <span className="truncate">Settings</span>}
-        </NavLink>
-        <button
-          type="button"
-          onClick={() => setSidebarOpen((v) => !v)}
-          title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-          aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-          className={cn(rowClass(false), "w-full text-slate-500")}
-        >
-          {sidebarOpen ? (
-            <PanelLeftClose className="h-4 w-4 shrink-0" aria-hidden="true" />
-          ) : (
-            <PanelLeftOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <div className="shrink-0 border-t border-slate-200 p-3">
+        <div className={cn("flex items-center rounded-xl bg-slate-50 p-2", sidebarOpen ? "gap-2.5" : "justify-center")}>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-xs font-bold text-white">
+            {avatarLetter}
+          </span>
+          {sidebarOpen && (
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs font-semibold text-slate-900">{displayName}</span>
+              <span className="block truncate text-[11px] text-slate-500">{user?.email}</span>
+            </span>
           )}
-          {sidebarOpen && <span className="truncate">Collapse</span>}
-        </button>
+        </div>
+        <div className="mt-2 space-y-1">
+          <NavLink
+            to="/dashboard/settings"
+            title="Settings"
+            className={({ isActive }) => rowClass(isActive)}
+          >
+            {({ isActive }) => (
+              <>
+                <Settings
+                  className={cn("h-[18px] w-[18px] shrink-0", isActive ? "text-blue-600" : "text-slate-400 group-hover:text-slate-700")}
+                  aria-hidden="true"
+                />
+                {sidebarOpen && <span className="truncate">Settings</span>}
+              </>
+            )}
+          </NavLink>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((v) => !v)}
+            title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+            aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+            className={cn(rowClass(false), "w-full text-slate-500")}
+          >
+            {sidebarOpen ? (
+              <PanelLeftClose className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+            ) : (
+              <PanelLeftOpen className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+            )}
+            {sidebarOpen && <span className="truncate">Collapse</span>}
+          </button>
+        </div>
       </div>
     </div>
   );

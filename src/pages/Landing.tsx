@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion, MotionConfig, useInView } from "framer-motion";
+import { motion, MotionConfig, useInView, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 import {
   Activity,
   AlertTriangle,
@@ -42,6 +42,7 @@ import { PROVIDERS, type ValidationCheck } from "@/lib/providers";
 import { BRAND_ICONS } from "@/components/BrandIcons";
 import { Footer } from "@/components/Footer";
 import { KeyPingLogo } from "@/components/KeyPingLogo";
+import { Dither } from "@/components/ui/dither";
 import { cn } from "@/lib/utils";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -104,7 +105,7 @@ function ProviderMark({ provider, className }: { provider: string; className?: s
 
 function HeroProviderCluster() {
   return (
-    <div className="relative mx-auto mt-10 flex max-w-3xl flex-wrap items-center justify-center gap-2.5 sm:mt-12 sm:gap-3" role="group" aria-label="Supported provider brands">
+    <div className="relative mx-auto mt-10 grid max-w-3xl grid-cols-3 justify-items-center gap-2.5 sm:mt-12 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-3" role="group" aria-label="Supported provider brands">
       {HERO_BRAND_PROVIDERS.slice(0, 8).map((provider, index) => {
         const BrandIcon = BRAND_ICONS[provider.id];
         if (!BrandIcon) return null;
@@ -117,7 +118,10 @@ function HeroProviderCluster() {
               opacity: { duration: 0.35, delay: 0.08 * index },
               y: { duration: 5.4 + index * 0.22, delay: 0.08 * index, repeat: Infinity, ease: "easeInOut" },
             }}
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200/90 bg-white/90 shadow-[0_8px_24px_rgba(15,23,42,0.07)] backdrop-blur-sm sm:h-12 sm:w-12 sm:rounded-2xl"
+            className={cn(
+              "flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200/90 bg-white/90 shadow-[0_8px_24px_rgba(15,23,42,0.07)] backdrop-blur-sm sm:h-12 sm:w-12 sm:rounded-2xl",
+              index >= 6 && "hidden sm:flex",
+            )}
             style={{ color: provider.icon.brandColor, backgroundColor: provider.icon.backgroundColor }}
             title={provider.name}
           >
@@ -163,7 +167,6 @@ function HeroResultPreview() {
       className="relative mx-auto w-full max-w-[900px]"
       aria-labelledby="result-preview-caption"
     >
-      <div className="absolute -inset-6 rounded-[2.5rem] bg-gradient-to-br from-blue-400/15 via-indigo-400/8 to-emerald-400/12 blur-3xl" />
       <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_32px_90px_rgba(15,23,42,0.14),0_2px_8px_rgba(15,23,42,0.05)] ring-1 ring-white/80">
 
         {/* Browser chrome */}
@@ -444,58 +447,6 @@ function HeroResultPreview() {
 
       </div>
     </motion.figure>
-  );
-}
-
-function ValidatorLoop() {
-  const providers = SUPPORTED_BRANDED_PROVIDERS;
-  return (
-    <div className="relative mt-8 overflow-hidden py-2" role="group" aria-label="Supported provider validators">
-      {/* Cards ran past both edges and got sliced mid tile. Fading them into
-          the white band makes the cut read as deliberate. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-white to-transparent sm:w-24" />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-white to-transparent sm:w-24" />
-      {/* The track pauses on hover, which is what the old dead
-          hover:[animation-play-state:paused] class was reaching for. */}
-      <div className="flex w-max items-stretch gap-4 [animation:keyping-marquee_34s_linear_infinite] hover:[animation-play-state:paused] motion-reduce:[animation:none]">
-        {[0, 1].map((group) => (
-          <div
-            key={group}
-            className={cn("flex shrink-0 gap-4", group === 1 && "motion-reduce:hidden")}
-            aria-hidden={group === 1}
-          >
-            {providers.map((provider) => {
-              const BrandIcon = BRAND_ICONS[provider.id];
-              if (!BrandIcon) return null;
-              const isLimited = provider.availability === "limited";
-              // White cards on a white band had no edge, so they read as
-              // faint. A solid hairline plus a two layer shadow gives a real
-              // boundary without tinting the card grey.
-              return (
-                <div
-                  key={`${group}-${provider.id}`}
-                  className="flex w-64 items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_16px_40px_rgba(15,23,42,0.10),0_2px_6px_rgba(15,23,42,0.04)] ring-1 ring-slate-900/[0.04] transition-shadow duration-300 hover:shadow-[0_22px_52px_rgba(15,23,42,0.14),0_2px_8px_rgba(15,23,42,0.06)]"
-                >
-                  <span
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl shadow-[0_6px_16px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.3)] ring-1 ring-black/5"
-                    style={{ color: provider.icon.brandColor, backgroundColor: provider.icon.backgroundColor }}
-                  >
-                    <BrandIcon className="h-6 w-6" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-slate-900">{provider.name}</span>
-                    <span className="mt-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                      <span className={cn("h-1.5 w-1.5 rounded-full", isLimited ? "bg-amber-500" : "bg-emerald-500")} />
-                      {isLimited ? "Limited" : "Active"}
-                    </span>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -1232,6 +1183,33 @@ const Landing = () => {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  // The hero dither's pointer glow is a desktop affordance. Small screens
+  // keep the texture but do not get the highlight under a finger or cursor.
+  const [smallScreen, setSmallScreen] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches,
+  );
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 767px)");
+    const update = () => setSmallScreen(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  // The bar morphs with scroll position instead of snapping at one threshold.
+  // The spring smooths trackpad jumps while keeping the pill tied to the page.
+  const { scrollY } = useScroll();
+  const reducedMotion = useReducedMotion();
+  const rawCompact = useTransform(scrollY, [0, 160], [0, 1], { clamp: true });
+  const springCompact = useSpring(rawCompact, { stiffness: 180, damping: 30, mass: 0.5 });
+  const compact = reducedMotion ? rawCompact : springCompact;
+  const pillMaxWidth = useTransform(compact, [0, 1], [1152, 768]);
+  const pillRadius = useTransform(compact, [0, 1], [16, 999]);
+  const pillPaddingY = useTransform(compact, [0, 1], [8, 6]);
+  const headerPaddingTop = useTransform(compact, [0, 1], [12, 8]);
+
+  useMotionValueEvent(scrollY, "change", (y) => setScrolled(y > 24));
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -1259,17 +1237,42 @@ const Landing = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div id="top" className="min-h-screen overflow-x-hidden bg-white text-slate-900">
+      <div id="top" className="min-h-screen overflow-x-clip bg-white text-slate-900">
 
-        <header className="sticky top-0 z-50 px-3 pt-3 sm:px-6 sm:pt-4" aria-label="Main navigation">
+        <motion.header
+          style={{ paddingTop: headerPaddingTop }}
+          className="sticky top-0 z-50 bg-transparent px-3 sm:px-6"
+          aria-label="Main navigation"
+        >
+          {/* Same texture across the whole strip, so the empty areas beside
+              the pill show it too. It fades with the pill on scroll. */}
+          <Dither
+            pattern="clouds"
+            colors={["hsl(var(--primary-light))", "hsl(var(--primary))"]}
+            intensity={0.75}
+            dotSize={1}
+            className={cn("transition-opacity duration-500", scrolled ? "opacity-0" : "opacity-100")}
+          />
           <div className="relative mx-auto max-w-6xl">
-            <div className="flex min-h-14 items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white/90 px-3 py-2 shadow-[0_8px_30px_rgba(15,23,42,0.08)] backdrop-blur-xl sm:px-4">
-              <a href="#top" className="flex shrink-0 items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2" aria-label="KeyPing home">
+            <motion.div
+              style={{
+                maxWidth: pillMaxWidth,
+                borderRadius: pillRadius,
+                paddingTop: pillPaddingY,
+                paddingBottom: pillPaddingY,
+              }}
+              className={cn(
+                "mx-auto flex w-full items-center justify-between gap-2 border border-slate-200/90 bg-white px-3 sm:px-4",
+                "transition-[box-shadow] duration-500",
+                scrolled ? "shadow-[0_12px_40px_rgba(15,23,42,0.12)]" : "shadow-[0_8px_30px_rgba(15,23,42,0.08)]",
+              )}
+            >
+              <a href="#top" className="relative z-10 flex shrink-0 items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2" aria-label="KeyPing home">
                 <KeyPingLogo size={27} />
                 <span className="font-display text-[15px] font-extrabold tracking-tight text-slate-950">KeyPing</span>
               </a>
 
-              <nav className="hidden items-center rounded-xl border border-slate-200/70 bg-slate-50/80 p-1 lg:flex" aria-label="Product sections">
+              <nav className="relative z-10 hidden items-center rounded-xl border border-slate-200/70 bg-slate-50/80 p-1 lg:flex" aria-label="Product sections">
                 {NAV_LINKS.map((link) => (
                   <a
                     key={link.href}
@@ -1281,7 +1284,7 @@ const Landing = () => {
                 ))}
               </nav>
 
-              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <div className="relative z-10 flex shrink-0 items-center gap-1.5 sm:gap-2">
                 <button
                   type="button"
                   onClick={handleCTA}
@@ -1302,7 +1305,7 @@ const Landing = () => {
                   {mobileMenuOpen ? <X className="h-[18px] w-[18px]" aria-hidden="true" /> : <Menu className="h-[18px] w-[18px]" aria-hidden="true" />}
                 </button>
               </div>
-            </div>
+            </motion.div>
 
             <motion.nav
               id="mobile-navigation"
@@ -1326,10 +1329,21 @@ const Landing = () => {
               ))}
             </motion.nav>
           </div>
-        </header>
+        </motion.header>
 
         <main className="relative z-10">
-          <section className="relative overflow-hidden px-4 pb-20 pt-16 sm:px-6 sm:pb-24 sm:pt-20 lg:pb-28 lg:pt-24">
+          <section className="relative overflow-hidden px-4 pb-24 pt-16 sm:px-6 sm:pb-28 sm:pt-20 lg:pb-32 lg:pt-24">
+            {/* Themed dither texture behind the hero copy. The light blue
+                ramp comes from the same CSS variables as the rest of the
+                UI, so the background stays in the project palette. */}
+            <Dither
+              pattern="clouds"
+              colors={["hsl(var(--background))", "hsl(var(--primary-light))", "hsl(var(--primary))"]}
+              intensity={0.7}
+              dotSize={1}
+              speed={0.7}
+              interactive={!smallScreen}
+            />
 
             <motion.div
               initial="hidden"
@@ -1405,24 +1419,10 @@ const Landing = () => {
 
               <HeroProviderCluster />
 
-              <div className="mt-8 sm:mt-10">
+              <div className="mt-12 pb-6 sm:mt-16 sm:pb-8">
                 <HeroResultPreview />
               </div>
             </motion.div>
-          </section>
-
-          <section className="bg-white px-4 py-12 sm:px-6 sm:py-14" aria-labelledby="coverage-title">
-            <div className="mx-auto max-w-6xl">
-              <div className="text-center">
-                <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-600 shadow-sm">
-                  <span className="relative flex h-2 w-2"><span className="absolute h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" /><span className="relative h-2 w-2 rounded-full bg-emerald-500" /></span>
-                  Live provider registry
-                </span>
-                <h2 id="coverage-title" className="mt-4 font-display text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">Supported validators</h2>
-                <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-slate-600">Active and limited coverage comes from the shared provider registry, using official brand assets and current availability state.</p>
-              </div>
-              <ValidatorLoop />
-            </div>
           </section>
 
           <FeaturesSection />

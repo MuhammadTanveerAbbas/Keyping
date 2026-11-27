@@ -2,19 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-/* The validator strip slides a track that holds two identical groups, so a
-   half track width is exactly one full loop. It is a CSS animation rather
-   than a JS transform so the hover pause and prefers-reduced-motion
-   overrides both work through ordinary utility classes. */
-@keyframes keyping-marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
 /* A touch screen needs a 44px target, a mouse does not, and screen width
    cannot tell the two apart because a tablet is wide but still touch driven.
    Tailwind 3 has no pointer type variant, they only arrived in v4, so the
@@ -89,6 +76,25 @@ html,
 body {
   overflow-x: clip;
   width: 100%;
+}
+
+/* Hide the scrollbar, keep the scroll. These three properties only change how
+   the bar looks. They do not set overflow, so wheel, touch, keyboard and
+   programmatic scrolling still work, and no new scroll container is created.
+   That matters for the landing page, whose sticky header needs the page itself
+   to stay the scroll container. Keep the webkit rule for older Chrome, Safari
+   and Edge, and the standard property for current Firefox and Chromium. */
+*,
+*::before,
+*::after {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none;
 }
 
 *,
