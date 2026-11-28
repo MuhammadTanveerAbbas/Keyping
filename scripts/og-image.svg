@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="Noto Sans, DejaVu Sans, sans-serif">
+  <!-- Flat brand surface -->
+  <rect width="1200" height="630" fill="#F8FAFC" />
+
+  <!-- Left: promise and one action. The official logo is composited at
+       (84, 84) by scripts/render-og-image.sh, since rsvg cannot load
+       external images. -->
+  <text x="84" y="268" font-size="88" font-weight="700" letter-spacing="-3" fill="#0F172A">KeyPing</text>
+  <text x="86" y="330" font-size="30" fill="#475569">Validate API keys with detailed reports.</text>
+  <text x="86" y="372" font-size="30" fill="#475569">Status, scopes, latency and health scores.</text>
+
+  <rect x="84" y="438" width="300" height="68" rx="12" fill="#2563EB" />
+  <text x="234" y="481" font-size="26" font-weight="700" fill="#FFFFFF" text-anchor="middle">Test an API key</text>
+
+  <!-- Right: one flat product preview, no shadow, one border -->
+  <rect x="700" y="104" width="416" height="420" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2" />
+  <text x="732" y="158" font-size="22" font-weight="700" fill="#0F172A">Validation report</text>
+
+  <text x="732" y="218" font-size="22" fill="#334155">OpenAI</text>
+  <rect x="976" y="190" width="108" height="38" rx="19" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1" />
+  <text x="1030" y="216" font-size="20" font-weight="700" fill="#047857" text-anchor="middle">Valid</text>
+
+  <line x1="732" y1="248" x2="1084" y2="248" stroke="#E2E8F0" stroke-width="2" />
+
+  <text x="732" y="296" font-size="20" fill="#64748B">Status</text>
+  <text x="1084" y="296" font-size="20" font-weight="600" fill="#0F172A" text-anchor="end">200 OK</text>
+
+  <text x="732" y="340" font-size="20" fill="#64748B">Latency</text>
+  <text x="1084" y="340" font-size="20" font-weight="600" fill="#0F172A" text-anchor="end">184 ms</text>
+
+  <text x="732" y="384" font-size="20" fill="#64748B">Scopes</text>
+  <text x="1084" y="384" font-size="20" font-weight="600" fill="#0F172A" text-anchor="end">3 found</text>
+
+  <line x1="732" y1="412" x2="1084" y2="412" stroke="#E2E8F0" stroke-width="2" />
+
+  <text x="732" y="486" font-size="70" font-weight="700" fill="#2563EB">92</text>
+  <text x="822" y="486" font-size="24" fill="#64748B">/ 100</text>
+  <text x="732" y="512" font-size="18" fill="#64748B">Health score</text>
+</svg>

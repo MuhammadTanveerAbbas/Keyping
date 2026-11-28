@@ -20,6 +20,7 @@
       content="Validate API keys with KeyPing. Check status, latency, health scores, history, and bulk results."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:url" content="https://key-ping.vercel.app/" />
     <meta property="og:image" content="https://key-ping.vercel.app/og-image.png" />
     <meta property="og:image:width" content="1200" />
@@ -39,9 +40,26 @@
     <meta name="twitter:image" content="https://key-ping.vercel.app/og-image.png" />
     <meta name="twitter:image:alt" content="KeyPing API key validation dashboard preview" />
 
-    <link rel="icon" type="image/png" href="/Keyping.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": "KeyPing | API Key Validation and Health Reports",
+        "description": "Validate API keys with KeyPing. Check status, provider-reported limits and scopes, latency, health scores, saved history, and bulk results.",
+        "url": "https://key-ping.vercel.app/",
+        "inLanguage": "en-US",
+        "site": {
+          "@type": "WebSite",
+          "name": "KeyPing",
+          "url": "https://key-ping.vercel.app/"
+        }
+      }
+    </script>
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="shortcut icon" href="/favicon-32x32.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- One stylesheet request. Two were present, both requesting the same three
